@@ -1,6 +1,6 @@
 # Intrynzic Lifetime Manager
 
-A single-header file written in `C++26` implementing 3 different kinds of smart pointers. The library's API contains the following types:
+A single-header file written in `C++23` implementing 3 different kinds of smart pointers. The library's API contains the following types:
 
 - **Scope**: A scoped unique pointer intended to resemble `std::unique_ptr`.
 - **Ref**: A smart pointer intended to resemble `std::shared_ptr` that implements an intrusive reference counting system.
@@ -9,8 +9,12 @@ A single-header file written in `C++26` implementing 3 different kinds of smart 
 - **SharedPtr**: A typedef for `std::shared_ptr`.
 - **WeakPtr**: A typedef for `std::weak_ptr`.
 
+---
+
 ## Basic Usage
-### [Scope](Examples/Example-Scope/main.cpp):
+
+### [Scope](Examples/Example-Scope/main.cpp)
+
 ``` C++
 struct MyStruct
 {
@@ -23,7 +27,9 @@ Scope<MyStruct> scopePtr = CreateScope<MyStruct>(21, -21);    // Create a Scope
 scopePtr->A; scopePtr->B;                                     // Access the object
 scopePtr = nullptr;                                           // Delete the object
 ```
-### [Ref](Examples/Example-Ref/main.cpp):
+
+### [Ref](Examples/Example-Ref/main.cpp)
+
 ``` C++
 struct MyStruct
 {
@@ -39,7 +45,9 @@ auto newRef = refPtr;                                         // Increment the r
 refPtr = nullptr;                                             // Decrement the reference count
 newRef = nullptr;                                             // Now the reference count is 0 and the object is deleted
 ```
-### [WeakRef](Examples/Example-WeakRef/main.cpp):
+
+### [WeakRef](Examples/Example-WeakRef/main.cpp)
+
 ``` C++
 struct MyStruct
 {
@@ -65,11 +73,25 @@ strongRef = nullptr;    // Decrement the reference count (this deletes the objec
 weakRef = nullptr;      // Release the weak reference (this only sets the internal pointer to nullptr)
 ```
 
+---
+
+## Building
+
+Requires CMake 3.28+ and a C++23 compiler. The `vs2026` preset needs CMake 4.2+.
+
+``` bash
+cmake --preset vs2026          # or: ninja
+cmake --build --preset vs2026-release
+ctest --preset vs2026-release
+```
+
+To use Ilm from another CMake project (FetchContent, `add_subdirectory` or `find_package(Ilm)`), link `ilm::ilm`.
+
 ## License
 
 Ilm is licensed under the Apache-2.0 License. See [LICENSE](LICENSE).
 
-```
+``` text
 Copyright 2026 Intrynzic Software
 
 Licensed under the Apache License, Version 2.0 (the "License");

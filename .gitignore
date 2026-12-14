@@ -375,4 +375,4 @@ Vendor/Mono/
 .cmake/
 CMakeFiles/
 CMakeCache.txt
-*.cmake
+CMakeUserPresets.json

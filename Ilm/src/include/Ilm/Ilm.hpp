@@ -1,7 +1,7 @@
 /**************************************************************************
  * Intrynzic Lifetime Manager: https://github.com/intrynzic/Ilm
  *
- * A single-header library implemented in C++26 for managing the lifetimes
+ * A single-header library implemented in C++23 for managing the lifetimes
  * and ownership semantics of memory resources.
  * ------------------------------------------------------------------------
  *
@@ -40,12 +40,14 @@ import std;
 
 namespace ilm
 {
+    using std::uint32_t;
+
     // Forward declaration of Ref is required for detail::Refbase.
-    template <typename T>
+    ILM_EXPORT template <typename T>
     class Ref;
 
     // Forward declaration of WeakRef is required for detail::Refbase.
-    template <typename T>
+    ILM_EXPORT template <typename T>
     class WeakRef;
 
     // Contains internal implementation details.
@@ -909,11 +911,9 @@ namespace ilm
     }
 }  // namespace ilm
 
+// std::hash specializations
 namespace std
 {
-    template <class _Kty>
-    struct hash;
-
     ILM_EXPORT template <typename T>
     struct hash<::ilm::Scope<T>>
     {

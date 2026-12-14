@@ -16,6 +16,7 @@ target_compile_definitions(
     $<$<PLATFORM_ID:Linux>:_PLATFORM_LINUX>
     $<$<PLATFORM_ID:Darwin>:_PLATFORM_OSX>
     $<$<CONFIG:Debug>:_DEBUG>
+    $<$<OR:$<CONFIG:Release>,$<CONFIG:RelWithDebInfo>,$<CONFIG:MinSizeRel>>:NDEBUG>
 )
 
 target_compile_options(

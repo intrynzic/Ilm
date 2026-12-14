@@ -18,6 +18,17 @@
             }
         },
         {
+            "name": "vs2022",
+            "inherits": "base",
+            "generator": "Visual Studio 17 2022",
+            "architecture": "x64",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
             "name": "ninja",
             "inherits": "base",
             "generator": "Ninja Multi-Config",
@@ -35,6 +46,16 @@
         {
             "name": "vs2026-release",
             "configurePreset": "vs2026",
+            "configuration": "Release"
+        },
+        {
+            "name": "vs2022-debug",
+            "configurePreset": "vs2022",
+            "configuration": "Debug"
+        },
+        {
+            "name": "vs2022-release",
+            "configurePreset": "vs2022",
             "configuration": "Release"
         },
         {
@@ -60,6 +81,22 @@
         {
             "name": "vs2026-release",
             "configurePreset": "vs2026",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "vs2022-debug",
+            "configurePreset": "vs2022",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "vs2022-release",
+            "configurePreset": "vs2022",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true

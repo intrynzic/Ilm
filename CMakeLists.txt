@@ -41,15 +41,3 @@ endif()
 if(ILM_BUILD_BENCHMARKS)
     add_subdirectory(Benchmarks)
 endif()
-
-# Register these files with our IDE (required to correctly apply their configurations by Visual Studio).
-if(PROJECT_IS_TOP_LEVEL)
-    add_custom_target(
-        SolutionItems SOURCES
-        .clang-format
-        .clang-tidy
-        .editorconfig
-        CMakeLists.txt
-        CMakePresets.json
-    )
-endif()

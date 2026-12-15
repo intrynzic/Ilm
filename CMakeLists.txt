@@ -1,5 +1,12 @@
 cmake_minimum_required(VERSION 3.28...4.5)
 
+set(
+    CMAKE_CONFIGURATION_TYPES
+    "Debug;Release"
+    CACHE STRING "Available build configurations"
+    FORCE
+)
+
 project(
     Ilm
     VERSION 0.0.1

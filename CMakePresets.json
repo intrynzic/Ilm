@@ -1,5 +1,10 @@
 {
     "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 4,
+        "minor": 5,
+        "patch": 0
+    },
     "configurePresets": [
         {
             "name": "base",
@@ -7,112 +12,178 @@
             "binaryDir": "${sourceDir}/build/${presetName}"
         },
         {
-            "name": "vs2026",
+            "name": "ninja-base",
             "inherits": "base",
+            "hidden": true,
+            "generator": "Ninja Multi-Config"
+        },
+        {
+            "name": "windows-base",
+            "inherits": "base",
+            "hidden": true,
+            "architecture": "x64",
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Windows"
+            }
+        },
+        {
+            "name": "msvc",
+            "displayName": "Windows - MSVC (vs2026)",
+            "inherits": "windows-base",
+            "generator": "Visual Studio 18 2026"
+        },
+        {
+            "name": "clang-cl",
+            "displayName": "Windows - ClangCL",
+            "inherits": "windows-base",
             "generator": "Visual Studio 18 2026",
-            "architecture": "x64",
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Windows"
-            }
+            "toolset": "ClangCL"
         },
         {
-            "name": "vs2022",
-            "inherits": "base",
-            "generator": "Visual Studio 17 2022",
-            "architecture": "x64",
-            "condition": {
-                "type": "equals",
-                "lhs": "${hostSystemName}",
-                "rhs": "Windows"
-            }
-        },
-        {
-            "name": "ninja",
-            "inherits": "base",
-            "generator": "Ninja Multi-Config",
+            "name": "clang",
+            "displayName": " Linux / macOS - Clang",
+            "inherits": "ninja-base",
             "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++"
+            },
+            "condition": {
+                "type": "anyOf",
+                "conditions": [
+                    {
+                        "type": "equals",
+                        "lhs": "${hostSystemName}",
+                        "rhs": "Linux"
+                    },
+                    {
+                        "type": "equals",
+                        "lhs": "${hostSystemName}",
+                        "rhs": "Darwin"
+                    }
+                ]
+            }
+        },
+        {
+            "name": "gcc",
+            "displayName": "Linux - GCC",
+            "inherits": "ninja-base",
+            "cacheVariables": {
+                "CMAKE_C_COMPILER": "gcc",
+                "CMAKE_CXX_COMPILER": "g++",
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
             }
         }
     ],
     "buildPresets": [
         {
-            "name": "vs2026-debug",
-            "configurePreset": "vs2026",
+            "name": "msvc-debug",
+            "configurePreset": "msvc",
             "configuration": "Debug"
         },
         {
-            "name": "vs2026-release",
-            "configurePreset": "vs2026",
+            "name": "msvc-release",
+            "configurePreset": "msvc",
             "configuration": "Release"
         },
         {
-            "name": "vs2022-debug",
-            "configurePreset": "vs2022",
+            "name": "clang-cl-debug",
+            "configurePreset": "clang-cl",
             "configuration": "Debug"
         },
         {
-            "name": "vs2022-release",
-            "configurePreset": "vs2022",
+            "name": "clang-cl-release",
+            "configurePreset": "clang-cl",
             "configuration": "Release"
         },
         {
-            "name": "ninja-debug",
-            "configurePreset": "ninja",
+            "name": "clang-debug",
+            "configurePreset": "clang",
             "configuration": "Debug"
         },
         {
-            "name": "ninja-release",
-            "configurePreset": "ninja",
+            "name": "clang-release",
+            "configurePreset": "clang",
+            "configuration": "Release"
+        },
+        {
+            "name": "gcc-debug",
+            "configurePreset": "gcc",
+            "configuration": "Debug"
+        },
+        {
+            "name": "gcc-release",
+            "configurePreset": "gcc",
             "configuration": "Release"
         }
     ],
     "testPresets": [
         {
-            "name": "vs2026-debug",
-            "configurePreset": "vs2026",
+            "name": "msvc-debug",
+            "configurePreset": "msvc",
             "configuration": "Debug",
             "output": {
                 "outputOnFailure": true
             }
         },
         {
-            "name": "vs2026-release",
-            "configurePreset": "vs2026",
+            "name": "msvc-release",
+            "configurePreset": "msvc",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
             }
         },
         {
-            "name": "vs2022-debug",
-            "configurePreset": "vs2022",
+            "name": "clang-cl-debug",
+            "configurePreset": "clang-cl",
             "configuration": "Debug",
             "output": {
                 "outputOnFailure": true
             }
         },
         {
-            "name": "vs2022-release",
-            "configurePreset": "vs2022",
+            "name": "clang-cl-release",
+            "configurePreset": "clang-cl",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
             }
         },
         {
-            "name": "ninja-debug",
-            "configurePreset": "ninja",
+            "name": "clang-debug",
+            "configurePreset": "clang",
             "configuration": "Debug",
             "output": {
                 "outputOnFailure": true
             }
         },
         {
-            "name": "ninja-release",
-            "configurePreset": "ninja",
+            "name": "clang-release",
+            "configurePreset": "clang",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "gcc-debug",
+            "configurePreset": "gcc",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "gcc-release",
+            "configurePreset": "gcc",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true

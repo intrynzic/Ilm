@@ -79,3 +79,17 @@ add_test(
     COMMAND ilm_unit_tests
 )
 
+# Negative compilation tests
+if(ILM_ENABLE_COMPILE_FAIL_TESTS AND NOT MSVC)
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
+
+    # Python runner
+    add_test(
+        NAME Ilm.CompileFail
+        COMMAND "${CMAKE_COMMAND}" -E env
+            "CXX=${CMAKE_CXX_COMPILER}"
+            "ILM_CXX_STANDARD=c++23"    # Required by the python runner
+            "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/compile_fail_tests.py"
+    )
+endif()

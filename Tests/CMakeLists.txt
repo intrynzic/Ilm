@@ -1,9 +1,76 @@
-# These loop forever by design (watched by hand for memory growth),
-# so they are built but deliberately NOT registered with add_test().
-#
-# Crude, and stupid as shit, but effective.
-#
-# TODO(Adam): Convert these to unit tests soon!
-foreach(test Ref Scope WeakRef)
-    ilm_add_program(Test-${test}MemoryLeak Test-${test}MemoryLeak/main.cpp)
-endforeach()
+# GoogleTest
+include(FetchContent)
+
+FetchContent_Declare(
+    googletest
+    URL https://github.com/google/googletest/archive/refs/tags/v1.16.0.zip
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+)
+set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+FetchContent_MakeAvailable(googletest)
+
+# Options
+option(ILM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+option(ILM_ENABLE_COMPILE_FAIL_TESTS "Run negative compilation tests" ON)
+
+# Unit testing executable
+ilm_add_program(
+    ilm_unit_tests
+    Unit/main.cpp
+)
+target_include_directories(
+    ilm_unit_tests
+    PRIVATE
+        ${CMAKE_CURRENT_SOURCE_DIR}
+)
+target_link_libraries(
+    ilm_unit_tests
+    PRIVATE
+        GTest::gtest
+)
+
+# Compiler warnings
+if(MSVC)
+    target_compile_options(
+        ilm_unit_tests
+        PRIVATE
+            /W4
+            /permissive-
+    )
+else()
+    target_compile_options(
+        ilm_unit_tests
+        PRIVATE
+            -Wall
+            -Wextra
+            -Wpedantic
+    )
+endif()
+
+# Sanitizers
+if(ILM_ENABLE_SANITIZERS)
+    if(MSVC)
+        message(FATAL_ERROR "ILM_ENABLE_SANITIZERS currently supports GCC and Clang only.")
+    elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
+        target_compile_options(
+            ilm_unit_tests
+            PRIVATE
+                -fsanitize=address,undefined
+                -fno-omit-frame-pointer
+        )
+        target_link_options(
+            ilm_unit_tests
+            PRIVATE
+                -fsanitize=address,undefined
+        )
+    else()
+        message(FATAL_ERROR "Unsupported compiler for ILM_ENABLE_SANITIZERS.")
+    endif()
+endif()
+
+# Unit tests
+add_test(
+    NAME Ilm.Unit
+    COMMAND ilm_unit_tests
+)
+

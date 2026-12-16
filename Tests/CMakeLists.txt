@@ -17,6 +17,11 @@ option(ILM_ENABLE_COMPILE_FAIL_TESTS "Run negative compilation tests" ON)
 ilm_add_program(
     ilm_unit_tests
     Unit/main.cpp
+    Unit/CompileTimeTests.cpp
+    Unit/ScopeTests.cpp
+    Unit/RefTests.cpp
+    Unit/WeakRefTests.cpp
+    Unit/CastUtilityTests.cpp
 )
 target_include_directories(
     ilm_unit_tests

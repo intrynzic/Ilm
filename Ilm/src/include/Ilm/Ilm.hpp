@@ -798,7 +798,7 @@ namespace ilm
 
         constexpr T* Raw() const noexcept { return this->GetRaw(); }
 
-        constexpr explicit operator bool() const noexcept { return Expired(); }
+        explicit operator bool() const noexcept { return !Expired(); }
 
         WeakRef<T>& operator=(const WeakRef<T>& other) noexcept
         {

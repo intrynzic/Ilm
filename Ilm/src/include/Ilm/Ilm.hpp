@@ -73,7 +73,7 @@ namespace ilm
         // always false for those so detail::DerivedFrom cannot express it (class types are covered by detail::DerivedFrom).
         // Usage: template<detail::AddsConst<T> T2> means T must be const T2
         template <typename T2, typename Base>
-        concept AddsConst = !std::is_const_v<T2> && std::same_as<std::add_const_t<T2>, Base>;
+        concept AddsConst = !std::is_class_v<T2> && !std::is_const_v<T2> && std::same_as<std::add_const_t<T2>, Base>;
 
         // Base case template for checking if a type is an instantiation of Ref/WeakRef.
         template <typename T>

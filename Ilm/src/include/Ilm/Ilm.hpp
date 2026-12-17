@@ -797,7 +797,7 @@ namespace ilm
 
         bool Expired() const noexcept { return RefCount() == 0; }
 
-        [[nodiscard]] Ref<T> Lock() const noexcept { return Expired() ? nullptr : Ref<T>(*this); }
+        [[nodiscard]] constexpr Ref<T> Lock() const noexcept { return Ref<T>(*this); }
 
         constexpr T* Raw() const noexcept { return this->GetRaw(); }
 

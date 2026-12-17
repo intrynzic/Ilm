@@ -511,7 +511,7 @@ namespace ilm
         template <detail::DerivedFrom<T> T2>
         constexpr void Reset(T2* newPtr) noexcept
         {
-            Ref<T2>(newPtr).Swap(*this);
+            Ref<T>(newPtr).Swap(*this);
         }
 
         constexpr void Reset(T* newPtr) noexcept { Ref<T>(newPtr).Swap(*this); }

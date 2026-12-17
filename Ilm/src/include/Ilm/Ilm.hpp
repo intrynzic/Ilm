@@ -705,6 +705,9 @@ namespace ilm
     [[nodiscard]] Ref<Wanted> DynamicRefCast(Ref<T>&& ref) noexcept
     {
         const auto ptr = dynamic_cast<Wanted*>(ref.Raw());
+        if (!ptr)
+            return nullptr;  // Failed cast: ref keeps ownership
+
         return Ref<Wanted>(ptr, std::move(ref));
     }
 

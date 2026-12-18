@@ -21,6 +21,18 @@
  **************************************************************************/
 #pragma once
 
+// The ILM_NO_UNIQUE_ADDRESS attribute allows a member variable's address space be
+// overwritten by the compiler if it wasn't initialized during class instantiation.
+// This is used by Scope to remove the deleter member from its memory layout
+// when its use is not required. Essentially, ths serves as a cleaner,
+// composition-based replacement for the Empty Base Class Optimization used
+// by std::unique_ptr for its deleters.
+#if defined(_MSC_VER)
+#    define ILM_NO_UNIQUE_ADDRESS [[msvc::no_unique_address]]
+#else
+#    define ILM_NO_UNIQUE_ADDRESS [[no_unique_address]]
+#endif
+
 #ifdef ILM_BUILD_MODULE
 #    define ILM_EXPORT export
 import std;
@@ -74,6 +86,11 @@ namespace ilm
         // Usage: template<detail::AddsConst<T> T2> means T must be const T2
         template <typename T2, typename Base>
         concept AddsConst = !std::is_class_v<T2> && !std::is_const_v<T2> && std::same_as<std::add_const_t<T2>, Base>;
+
+        // T2 is the same type as T (ignoring cv) or T has a virtual destructor, so deleting a T2 through a T* is well-defined.
+        // This is meant to guard against UB during delete.
+        template <typename T, typename T2>
+        constexpr bool IsSafeToDeleteAs = std::is_same_v<std::remove_cv_t<T>, std::remove_cv_t<T2>> || std::has_virtual_destructor_v<T>;
 
         // Base case template for checking if a type is an instantiation of Ref/WeakRef.
         template <typename T>
@@ -312,60 +329,115 @@ namespace ilm
     }  // namespace detail
 
     ILM_EXPORT template <typename T>
+    struct DefaultDelete
+    {
+        constexpr DefaultDelete() noexcept = default;
+
+        // DefaultDelete<Derived> converts to DefaultDelete<Base>, but only if that is safe.
+        template <detail::DerivedFrom<T> T2>
+        constexpr DefaultDelete(const DefaultDelete<T2>&) noexcept
+        {
+            static_assert(detail::IsSafeToDeleteAs<T, T2>, "Deleting a derived type through a base requires a virtual destructor!");
+        }
+
+        constexpr void operator()(T* ptr) const noexcept
+        {
+            static_assert(!std::is_void_v<T>, "Cannot delete a void pointer!");
+            static_assert(sizeof(T) > 0, "Cannot delete an incomplete type!");
+            delete ptr;
+        }
+    };
+
+    ILM_EXPORT template <typename T, typename D = DefaultDelete<T>>
     class Scope
     {
     public:
+        constexpr explicit Scope(T* ptr, D deleter) noexcept
+            : m_Ptr(ptr), m_Deleter(std::move(deleter))
+        {
+        }
+
         constexpr explicit Scope(T* ptr) noexcept
-            : m_Ptr(ptr), m_Deleter(&DefaultDelete<T>) { };
+            : m_Ptr(ptr)
+        {
+        }
 
         template <detail::DerivedFrom<T> T2>
         constexpr explicit Scope(T2* ptr) noexcept
-            : m_Ptr(ptr), m_Deleter(&DefaultDelete<T2>) { };
+            : m_Ptr(ptr)
+        {
+            AssertSafeDelete<T2>();
+        }
 
-        template <detail::DerivedFrom<T> T2>
-        constexpr Scope(Scope<T2>&& scope) noexcept
-            : m_Ptr(scope.Release()), m_Deleter(std::exchange(scope.m_Deleter, nullptr)) { };
+        template <detail::DerivedFrom<T> T2, typename D2>
+            requires std::is_constructible_v<D, D2&&>
+        constexpr Scope(Scope<T2, D2>&& scope) noexcept
+            : m_Ptr(scope.Release()), m_Deleter(std::move(scope.m_Deleter))
+        {
+        }
+
+        template <detail::DerivedFrom<T> T2, typename D2>
+            requires std::is_assignable_v<D&, D2&&>
+        constexpr Scope<T>& operator=(Scope<T2, D2>&& scope) noexcept
+        {
+            Reset(scope.Release());
+            m_Deleter = std::move(scope.m_Deleter);
+            return *this;
+        }
 
         constexpr Scope(Scope<T>&& scope) noexcept
-            : m_Ptr(scope.Release()), m_Deleter(std::exchange(scope.m_Deleter, nullptr)) { };
+            : m_Ptr(scope.Release()), m_Deleter(std::move(scope.m_Deleter)) { };
 
-        Scope(Scope<T>&)       = delete;
-        Scope(const Scope<T>&) = delete;
+        constexpr Scope<T>& operator=(Scope<T>&& scope) noexcept
+        {
+            Reset(scope.Release());
+            m_Deleter = std::move(scope.m_Deleter);
+            return *this;
+        }
 
         constexpr Scope(std::nullptr_t) noexcept
-            : m_Ptr(nullptr), m_Deleter(nullptr) { };
+            : m_Ptr(nullptr)
+        {
+        }
+
+        constexpr Scope<T>& operator=(std::nullptr_t) noexcept
+        {
+            Reset();
+            return *this;
+        }
+
+        Scope(Scope<T>&)               = delete;
+        Scope<T>& operator=(Scope<T>&) = delete;
 
         constexpr Scope() = default;
 
         constexpr ~Scope() noexcept
         {
             if (m_Ptr)
-            {
-                if (m_Deleter)
-                    m_Deleter(static_cast<void*>(m_Ptr));
-
-                m_Ptr = nullptr;
-            }
+                m_Deleter(m_Ptr);
         }
 
-        constexpr void Swap(Scope<T>& other) noexcept
+        constexpr void Swap(Scope<T>& scope) noexcept
         {
-            if (this != &other)
-            {
-                std::swap(m_Ptr, other.m_Ptr);
-                std::swap(m_Deleter, other.m_Deleter);
-            }
+            std::swap(m_Ptr, scope.m_Ptr);
+            std::swap(m_Deleter, scope.m_Deleter);
+        }
+
+        constexpr void Reset(T* newPtr) noexcept
+        {
+            // Replaces the owned pointer but preserves the deleter.
+            if (T* old = std::exchange(m_Ptr, newPtr))
+                m_Deleter(old);
         }
 
         template <detail::DerivedFrom<T> T2>
         constexpr void Reset(T2* newPtr) noexcept
         {
-            Scope<T>(static_cast<T*>(newPtr)).Swap(*this);
+            AssertSafeDelete<T2>();
+            Reset(static_cast<T*>(newPtr));
         }
 
-        constexpr void Reset(T* newPtr) noexcept { Scope<T>(newPtr).Swap(*this); }
-
-        constexpr void Reset() noexcept { Scope<T>(nullptr).Swap(*this); }
+        constexpr void Reset() noexcept { Reset(static_cast<T*>(nullptr)); }
 
         [[nodiscard("Discarding a released resource leaks the resource!")]]
         constexpr T* Release() noexcept
@@ -375,31 +447,13 @@ namespace ilm
 
         constexpr T* Raw() const noexcept { return m_Ptr; }
 
+        constexpr D& GetDeleter() noexcept { return m_Deleter; }
+
+        constexpr const D& GetDeleter() const noexcept { return m_Deleter; }
+
         constexpr bool Valid() const noexcept { return Raw() != nullptr; }
 
         constexpr explicit operator bool() const noexcept { return Valid(); }
-
-        Scope<T>& operator=(Scope<T>&)       = delete;
-        Scope<T>& operator=(const Scope<T>&) = delete;
-
-        constexpr Scope<T>& operator=(Scope<T>&& other) noexcept
-        {
-            Scope<T>(std::move(other)).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
-        constexpr Scope<T>& operator=(Scope<T2>&& other) noexcept
-        {
-            Scope<T>(std::move(other)).Swap(*this);
-            return *this;
-        }
-
-        constexpr Scope<T>& operator=(std::nullptr_t) noexcept
-        {
-            Scope<T>(nullptr).Swap(*this);
-            return *this;
-        }
 
         constexpr T* operator->() const noexcept
             requires detail::NonVoid<T>
@@ -414,19 +468,21 @@ namespace ilm
         }
 
     private:
+        // A custom deleter takes responsibility for what it deletes. DefaultDelete needs the virtual destructor.
         template <typename T2>
-        static void DefaultDelete(void* ptr) noexcept
+        static constexpr void AssertSafeDelete() noexcept
         {
-            delete static_cast<T2*>(ptr);
+            if constexpr (std::is_same_v<D, DefaultDelete<T>>)
+                static_assert(detail::IsSafeToDeleteAs<T, T2>, "Scope<Base> can only own a derived type if Base has a virtual destructor!");
         }
 
     private:
-        template <typename T2>
+        template <typename T2, typename D2>
         friend class Scope;
 
     private:
-        T* m_Ptr                 = nullptr;
-        void (*m_Deleter)(void*) = nullptr;  // Type-erased deleter
+        T* m_Ptr = nullptr;
+        ILM_NO_UNIQUE_ADDRESS D m_Deleter{};
     };
 
     ILM_EXPORT template <detail::NonArray T, typename... Args>

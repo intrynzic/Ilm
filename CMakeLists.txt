@@ -1,5 +1,7 @@
 cmake_minimum_required(VERSION 3.28...4.5)
 
+set_property(GLOBAL PROPERTY USE_FOLDERS ON)
+
 set(
     CMAKE_CONFIGURATION_TYPES
     "Debug;Release"

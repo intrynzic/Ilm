@@ -7,6 +7,14 @@ FetchContent_Declare(
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(googletest)
+set_target_properties(
+    gtest
+    gtest_main
+    gmock
+    gmock_main
+    PROPERTIES
+        FOLDER "Vendor"
+)
 
 # Options
 option(ILM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
@@ -31,6 +39,11 @@ target_link_libraries(
     IlmUnitTests
     PRIVATE
         GTest::gtest
+)
+set_target_properties(
+    IlmUnitTests
+    PROPERTIES
+        FOLDER "Tests"
 )
 
 # Compiler warnings

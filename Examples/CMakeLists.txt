@@ -1,5 +1,10 @@
 foreach(example Ref Scope WeakRef)
     ilm_add_program(Example-${example} Example-${example}/main.cpp)
+    set_target_properties(
+        Example-${example}
+        PROPERTIES
+            FOLDER "Examples"
+    )
 
     # NOTE(Adam): Excluded these from main tests since they call
     # std::cin.get() before exiting - they hang forever.

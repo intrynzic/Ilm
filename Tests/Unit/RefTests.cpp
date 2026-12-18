@@ -78,10 +78,8 @@ TEST(Ref, LastOwnerResetAndRelease)
     EXPECT_EQ(test::Lifetime::alive, 0);
     test::Lifetime::Reset();
     auto p = ilm::CreateRef<test::Lifetime>();
-    auto* raw = p.Release();
+    p.Reset();
     EXPECT_EQ(p.RefCount(), 0U);
-    EXPECT_EQ(test::Lifetime::destructions, 0);
-    delete raw;
     EXPECT_EQ(test::Lifetime::destructions, 1);
 }
 

@@ -162,8 +162,6 @@ namespace ilm
         protected:
             constexpr T* GetRaw() const noexcept { return m_Ptr; }
 
-            [[nodiscard]] constexpr T* ReleaseImpl() noexcept { return std::exchange(m_Ptr, nullptr); }
-
             constexpr void SwapImpl(RefBase<T>& other) noexcept
             {
                 std::swap(m_Ptr, other.m_Ptr);
@@ -574,14 +572,6 @@ namespace ilm
 
         constexpr void Reset() noexcept { Ref<T>(nullptr).Swap(*this); }
 
-        [[nodiscard("Discarding a released resource leaks the resource!")]]
-        constexpr T* Release() noexcept
-        {
-            T* res = this->ReleaseImpl();
-            Ref<T>(nullptr).Swap(*this);
-
-            return res;
-        }
 
         uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
 

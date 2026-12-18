@@ -40,7 +40,7 @@ namespace
     static_assert(std::is_constructible_v<WeakRef<const int>, const Ref<int>&>);
     static_assert(std::is_constructible_v<WeakRef<const Base>, const Ref<Base>&>);
     static_assert(requires(Scope<int>& p) { p.Raw(); p.Valid(); p.Release(); p.Reset(); });
-    static_assert(requires(Ref<int>& p) { p.Raw(); p.Valid(); p.RefCount(); p.Unique(); p.Release(); p.Reset(); });
+    static_assert(requires(Ref<int>& p) { p.Raw(); p.Valid(); p.RefCount(); p.Unique(); p.Reset(); });
     static_assert(requires(WeakRef<int>& p) { p.Raw(); p.RefCount(); p.Expired(); p.Lock(); p.Reset(); });
     constexpr bool ScopeNullState() { Scope<int> a; Scope<int> b(std::move(a)); return !a && !b; }
     constexpr bool RefNullState() { Ref<int> a; Ref<int> b(nullptr); a.Reset(); return !a && !b && a.RefCount() == 0; }

@@ -1,0 +1,111 @@
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    name: ${{ matrix.os }} / ${{ matrix.compiler }} / ${{ matrix.config }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+            config: Debug
+
+          - os: ubuntu-latest
+            compiler: clang
+            config: Debug
+
+          - os: ubuntu-latest
+            compiler: gcc
+            config: Release
+
+          - os: windows-latest
+            compiler: msvc
+            config: Debug
+
+          - os: windows-latest
+            compiler: msvc
+            config: Release
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+            persist-credentials: false
+            submodules: recursive
+
+      - name: Install GCC 14
+        if: matrix.compiler == 'gcc'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-14 g++-14
+
+      - name: Install Clang 21
+        if: matrix.compiler == 'clang'
+        run: |
+          sudo apt-get update
+          wget https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 21
+
+      - name: Initialize MSVC environment
+        if: matrix.compiler == 'msvc'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+            arch: x64
+            vsversion: "2026"
+
+      - name: Verify compiler
+        if: runner.os == 'Linux'
+        run: |
+            ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-14' }} --version
+
+      - name: Configure
+        run: cmake --preset ${{ matrix.compiler }}
+
+      - name: Build
+        run: cmake --build --preset ${{ matrix.compiler }}-${{ matrix.config }} --parallel
+
+      - name: Test
+        run: ctest --preset ${{ matrix.compiler }}-${{ matrix.config }} --output-on-failure --verbose
+
+  sanitizer-tests:
+    name: Ubuntu / Clang / ASan + UBSan
+    runs-on: ubuntu-latest
+    env:
+        config: Debug
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+            persist-credentials: false
+            submodules: recursive
+
+      - name: Install Clang 21
+        run: |
+          sudo apt-get update
+          wget https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
+          chmod +x /tmp/llvm.sh
+          sudo /tmp/llvm.sh 21
+
+      - name: Verify compiler
+        if: runner.os == 'Linux'
+        run: clang++-21 --version
+
+      - name: Configure
+        run: cmake --preset clang -DILM_ENABLE_SANITIZERS=ON
+
+      - name: Build
+        run: cmake --build --preset clang-${{ env.config }} --parallel
+
+      - name: Test
+        run: ctest --preset clang-${{ env.config }} --output-on-failure --verbose

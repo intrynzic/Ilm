@@ -23,6 +23,7 @@ option(ILM_ENABLE_COMPILE_FAIL_TESTS "Run negative compilation tests" ON)
 # Unit testing executable
 ilm_add_program(
     IlmUnitTests
+    Unit/TestSupport.hpp
     Unit/main.cpp
     Unit/CompileTimeTests.cpp
     Unit/ScopeTests.cpp

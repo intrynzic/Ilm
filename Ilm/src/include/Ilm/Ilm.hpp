@@ -23,7 +23,7 @@
 
 // The ILM_NO_UNIQUE_ADDRESS attribute allows a member variable's address space be
 // overwritten by the compiler if it wasn't initialized during class instantiation.
-// This is used by Scope to remove the deleter member from its memory layout
+// This is used by Scope & ControlBlock to remove the deleter member from its memory layout
 // when its use is not required. Essentially, ths serves as a cleaner,
 // composition-based replacement for the Empty Base Class Optimization used
 // by std::unique_ptr for its deleters.
@@ -54,11 +54,18 @@ namespace ilm
 {
     using std::uint32_t;
 
-    // Forward declaration of Ref is required for detail::Refbase.
+    ILM_EXPORT template <typename T>
+    struct DefaultDelete;
+
+    ILM_EXPORT template <typename T, typename D>
+    class Scope;
+
     ILM_EXPORT template <typename T>
     class Ref;
 
-    // Forward declaration of WeakRef is required for detail::Refbase.
+    ILM_EXPORT template <typename T>
+    class UnsafeRef;
+
     ILM_EXPORT template <typename T>
     class WeakRef;
 
@@ -116,31 +123,79 @@ namespace ilm
         template <typename T>
         concept RefLike = IsRefLike<T>;
 
-        // The control block that stores the atomic reference count.
-        class AtomicRefCount
+        // Base class for the control block used by RefLike pointers
+        // TODO(Adam): Create an intrusive version of this too, and profile this one against intrusive.
+        // TODO(Adam): Can we pass the DestroyObject function as a template param?
+        class ControlBlockBase
         {
         public:
-            constexpr AtomicRefCount()  = default;
-            constexpr ~AtomicRefCount() = default;
-
-            AtomicRefCount(const AtomicRefCount&)            = delete;
-            AtomicRefCount& operator=(const AtomicRefCount&) = delete;
+            virtual ~ControlBlockBase()           = default;
+            virtual void DestroyObject() noexcept = 0;
 
             uint32_t GetStrongs() const noexcept { return m_Strongs.load(std::memory_order_acquire); }
+            uint32_t GetWeaks() const noexcept { return m_Weaks.load(std::memory_order_acquire) - (GetStrongs() != 0 ? 1 : 0); }
 
-            uint32_t GetWeaks() const noexcept { return m_Weaks.load(std::memory_order_acquire); }
+            void IncRef() noexcept { m_Strongs.fetch_add(1, std::memory_order_relaxed); }
 
-            uint32_t IncRef() noexcept { return m_Strongs.fetch_add(1, std::memory_order_relaxed) + 1; }
+            // Takes a strong reference only if the object is still alive.
+            bool TryIncRef() noexcept
+            {
+                // CAS Loop, makes WeakRef locking safe against concurrent destruction.
+                // TODO(Adam): Investigate replacing this CAS loop with sticky fetch_or
+                unsigned count = m_Strongs.load(std::memory_order_relaxed);
+                while (count != 0)
+                {
+                    if (m_Strongs.compare_exchange_weak(count, count + 1, std::memory_order_acq_rel, std::memory_order_relaxed))
+                        return true;
+                }
 
-            uint32_t DecRef() noexcept { return m_Strongs.fetch_sub(1, std::memory_order_acq_rel) - 1; }
+                return false;
+            }
 
-            uint32_t IncWeakRef() noexcept { return m_Weaks.fetch_add(1, std::memory_order_relaxed) + 1; }
+            void DecRef() noexcept
+            {
+                if (m_Strongs.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                {
+                    DestroyObject();
+                    DecWeakRef();
+                }
+            }
 
-            uint32_t DecWeakRef() noexcept { return m_Weaks.fetch_sub(1, std::memory_order_acq_rel) - 1; }
+            void IncWeakRef() noexcept { m_Weaks.fetch_add(1, std::memory_order_relaxed); }
+
+            void DecWeakRef() noexcept
+            {
+                if (m_Weaks.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                    delete this;
+            }
 
         private:
-            std::atomic_uint m_Strongs = 1;  // TODO(Adam): We can highkey use bitset here
-            std::atomic_uint m_Weaks   = 0;
+            std::atomic_uint m_Strongs = 1;
+            std::atomic_uint m_Weaks   = 1;
+        };
+
+        // Control block: the reference counts, plus the deleter.
+        // All strong owners collectively hold one weak count, so only one thread can delete the block.
+        template <typename T, typename D /* = DefaultDelete<T>*/>
+        class ControlBlock final : public ControlBlockBase
+        {
+        public:
+            ControlBlock(T* ptr, D deleter) noexcept
+                : m_Ptr(ptr), m_Deleter(std::move(deleter))
+            {
+            }
+
+            ControlBlock(const ControlBlock&)            = delete;
+            ControlBlock& operator=(const ControlBlock&) = delete;
+
+            ControlBlock(ControlBlock&&)            = delete;
+            ControlBlock& operator=(ControlBlock&&) = delete;
+
+            virtual void DestroyObject() noexcept override { m_Deleter(m_Ptr); }
+
+        private:
+            T* m_Ptr;
+            ILM_NO_UNIQUE_ADDRESS D m_Deleter{};
         };
 
         // Base class for Ref, UnsafeRef and WeakRef
@@ -150,7 +205,7 @@ namespace ilm
         {
         protected:
             constexpr RefBase(std::nullptr_t) noexcept
-                : m_Ptr(nullptr), m_RefCount(nullptr), m_Deleter(nullptr) { };
+                : m_Ptr(nullptr), m_RefCount(nullptr) { };
 
             constexpr RefBase()  = default;
             constexpr ~RefBase() = default;
@@ -166,60 +221,61 @@ namespace ilm
             {
                 std::swap(m_Ptr, other.m_Ptr);
                 std::swap(m_RefCount, other.m_RefCount);
-                std::swap(m_Deleter, other.m_Deleter);
             }
 
-            uint32_t RefCountImpl() const noexcept { return m_RefCount ? m_RefCount->GetStrongs() : 0; }
+            constexpr uint32_t RefCountImpl() const noexcept { return m_RefCount ? m_RefCount->GetStrongs() : 0; }
 
-            uint32_t WeakRefCountImpl() const noexcept { return m_RefCount ? m_RefCount->GetWeaks() : 0; }
+            constexpr uint32_t WeakRefCountImpl() const noexcept { return m_RefCount ? m_RefCount->GetWeaks() : 0; }
 
-            void IncRefImpl() noexcept
+            constexpr void IncRefImpl() noexcept
             {
                 if (m_RefCount)
-                    (void)m_RefCount->IncRef();
+                    m_RefCount->IncRef();
             }
 
-            void DecRefImpl() noexcept
+            constexpr void DecRefImpl() noexcept
             {
-                if (m_RefCount && (m_RefCount->DecRef() == 0))
+                if (m_RefCount)
+                    m_RefCount->DecRef();
+            }
+
+            constexpr void IncWeakRefImpl() noexcept
+            {
+                if (m_RefCount)
+                    m_RefCount->IncWeakRef();
+            }
+
+            constexpr void DecWeakRefImpl() noexcept
+            {
+                if (m_RefCount)
+                    m_RefCount->DecWeakRef();
+            }
+
+            template <typename T2, typename D>
+            void ConstructFromRaw(T2* ptr, D deleter)
+            {
+                m_Ptr      = static_cast<T*>(ptr);
+                m_RefCount = nullptr;
+
+                if (!ptr)
+                    return;
+
+                try
                 {
-                    if (m_Ptr)
-                    {
-                        if (m_Deleter)
-                            m_Deleter(static_cast<void*>(m_Ptr));
-
-                        m_Ptr = nullptr;
-                    }
-
-                    if (WeakRefCountImpl() == 0)
-                    {
-                        delete m_RefCount;
-                        m_RefCount = nullptr;
-                    }
+                    m_RefCount = new ControlBlock<T2, D>(ptr, std::move(deleter));
                 }
-            }
-
-            void IncWeakRefImpl() noexcept
-            {
-                if (m_RefCount)
-                    (void)m_RefCount->IncWeakRef();
-            }
-
-            void DecWeakRefImpl() noexcept
-            {
-                if (m_RefCount && (m_RefCount->DecWeakRef() == 0) && (RefCountImpl() == 0))
+                catch (...)
                 {
-                    delete m_RefCount;
-                    m_RefCount = nullptr;
+                    // deleter is still intact here.
+                    deleter(ptr);
+                    throw;
                 }
             }
 
             template <typename T2>
             void ConstructFromRaw(T2* ptr)
             {
-                m_Ptr      = static_cast<T*>(ptr);
-                m_RefCount = m_Ptr ? new AtomicRefCount() : nullptr;
-                m_Deleter  = m_Ptr ? &DefaultDelete<T2> : nullptr;
+                ConstructFromRaw(ptr, DefaultDelete<T2>{});
             }
 
             template <typename T2, typename T3>
@@ -227,7 +283,6 @@ namespace ilm
             {
                 m_Ptr      = static_cast<T*>(ptr);
                 m_RefCount = ref.m_RefCount;
-                m_Deleter  = ref.m_Deleter;
 
                 // Guard against incrementing if we alias-constructed from an empty ref
                 if (m_RefCount)
@@ -239,11 +294,9 @@ namespace ilm
             {
                 m_Ptr      = static_cast<T*>(ptr);
                 m_RefCount = ref.m_RefCount;
-                m_Deleter  = ref.m_Deleter;
 
                 ref.m_Ptr      = nullptr;
                 ref.m_RefCount = nullptr;
-                ref.m_Deleter  = nullptr;
             }
 
             template <typename T2>
@@ -251,11 +304,9 @@ namespace ilm
             {
                 m_Ptr      = static_cast<T*>(ptr.m_Ptr);
                 m_RefCount = ptr.m_RefCount;
-                m_Deleter  = ptr.m_Deleter;
 
                 ptr.m_Ptr      = nullptr;
                 ptr.m_RefCount = nullptr;
-                ptr.m_Deleter  = nullptr;
             }
 
             template <typename T2>
@@ -263,7 +314,6 @@ namespace ilm
             {
                 m_Ptr      = static_cast<T*>(ref.m_Ptr);
                 m_RefCount = ref.m_RefCount;
-                m_Deleter  = ref.m_Deleter;
 
                 IncRefImpl();
             }
@@ -273,7 +323,6 @@ namespace ilm
             {
                 m_Ptr      = static_cast<T*>(ptr.m_Ptr);
                 m_RefCount = ptr.m_RefCount;
-                m_Deleter  = ptr.m_Deleter;
 
                 IncWeakRefImpl();
             }
@@ -282,19 +331,15 @@ namespace ilm
             constexpr void ConstructFromWeak(const WeakRef<T2>& weak) noexcept
             {
                 // We cannot create a strong reference to the resource if it was already deleted
-                if (weak.RefCountImpl() == 0)
+                if (!weak.m_RefCount || !weak.m_RefCount->TryIncRef())
                 {
                     m_Ptr      = nullptr;
                     m_RefCount = nullptr;
-                    m_Deleter  = nullptr;
                     return;
                 }
 
                 m_Ptr      = static_cast<T*>(weak.m_Ptr);
                 m_RefCount = weak.m_RefCount;
-                m_Deleter  = weak.m_Deleter;
-
-                IncRefImpl();
             }
 
             template <typename T2>
@@ -302,20 +347,11 @@ namespace ilm
             {
                 m_Ptr      = static_cast<T*>(ptr.m_Ptr);
                 m_RefCount = ptr.m_RefCount;
-                m_Deleter  = ptr.m_Deleter;
             }
 
         private:
-            template <typename T2>
-            static void DefaultDelete(void* ptr) noexcept
-            {
-                delete static_cast<T2*>(ptr);
-            }
-
-        private:
-            T* m_Ptr                   = nullptr;
-            AtomicRefCount* m_RefCount = nullptr;
-            void (*m_Deleter)(void*)   = nullptr;  // Type-erased deleter
+            T* m_Ptr                     = nullptr;
+            ControlBlockBase* m_RefCount = nullptr;
 
         private:
             template <typename T2>
@@ -572,10 +608,9 @@ namespace ilm
 
         constexpr void Reset() noexcept { Ref<T>(nullptr).Swap(*this); }
 
+        constexpr uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
 
-        uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
-
-        bool Unique() const noexcept { return RefCount() == 1; }
+        constexpr bool Unique() const noexcept { return RefCount() == 1; }
 
         constexpr T* Raw() const noexcept { return this->GetRaw(); }
 
@@ -692,9 +727,9 @@ namespace ilm
         void IncWeakRef() noexcept { this->IncWeakRefImpl(); }
         void DecWeakRef() noexcept { this->DecWeakRefImpl(); }
 
-        uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
+        constexpr uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
 
-        uint32_t WeakRefCount() const noexcept { return this->WeakRefCountImpl(); }
+        constexpr uint32_t WeakRefCount() const noexcept { return this->WeakRefCountImpl(); }
 
         constexpr bool Valid() const noexcept { return this->Raw() != nullptr; }
 
@@ -837,17 +872,17 @@ namespace ilm
 
         constexpr void Reset() noexcept { WeakRef<T>(nullptr).Swap(*this); }
 
-        uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
+        constexpr uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
 
-        bool Unique() const noexcept { return RefCount() == 1; }
+        constexpr bool Unique() const noexcept { return RefCount() == 1; }
 
-        bool Expired() const noexcept { return RefCount() == 0; }
+        constexpr bool Expired() const noexcept { return RefCount() == 0; }
 
         [[nodiscard]] constexpr Ref<T> Lock() const noexcept { return Ref<T>(*this); }
 
         constexpr T* Raw() const noexcept { return this->GetRaw(); }
 
-        explicit operator bool() const noexcept { return !Expired(); }
+        constexpr explicit operator bool() const noexcept { return !Expired(); }
 
         WeakRef<T>& operator=(const WeakRef<T>& other) noexcept
         {

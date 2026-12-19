@@ -11,17 +11,17 @@ CMake is the supported turnkey test build:
 ```sh
 # Example using msvc with debug configuration
 cmake --preset msvc
-cmake --build --preset msvc-debug --parallel
-ctest --preset msvc-debug
+cmake --build --preset msvc-Debug --parallel
+ctest --preset msvc-Debug
 ```
 
 For AddressSanitizer and UndefinedBehaviorSanitizer:
 
 ```sh
 # ASan and UBSan aren't available on msvc
-cmake --preset clang-cl
-cmake --build --preset clang-cl-debug --parallel -DILM_ENABLE_SANITIZERS=ON
-ctest --preset clang-cl-debug
+cmake --preset clang-cl -DILM_ENABLE_SANITIZERS=ON
+cmake --build --preset clang-cl-Debug --parallel
+ctest --preset clang-cl-Debug
 ```
 
 ---

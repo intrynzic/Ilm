@@ -77,15 +77,17 @@ weakRef = nullptr;      // Release the weak reference (this only sets the intern
 
 ## Building
 
-Requires CMake 3.28+ and a C++23 compiler. The `vs2026` preset needs CMake 4.2+.
+Requires CMake 4.5+ and a C++23 compiler.
 
 ``` bash
-cmake --preset vs2026          # or: ninja
-cmake --build --preset vs2026-release
-ctest --preset vs2026-release
+cmake --preset clang # msvc, clang, clang-cl, gcc
+cmake --build --preset clang-Release
+ctest --preset clang-Release --output-on-failure --verbose
 ```
 
 To use Ilm from another CMake project (FetchContent, `add_subdirectory` or `find_package(Ilm)`), link `ilm::ilm`.
+
+---
 
 ## License
 

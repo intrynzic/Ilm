@@ -84,49 +84,49 @@
     ],
     "buildPresets": [
         {
-            "name": "msvc-debug",
+            "name": "msvc-Debug",
             "configurePreset": "msvc",
             "configuration": "Debug"
         },
         {
-            "name": "msvc-release",
+            "name": "msvc-Release",
             "configurePreset": "msvc",
             "configuration": "Release"
         },
         {
-            "name": "clang-cl-debug",
+            "name": "clang-cl-Debug",
             "configurePreset": "clang-cl",
             "configuration": "Debug"
         },
         {
-            "name": "clang-cl-release",
+            "name": "clang-cl-Release",
             "configurePreset": "clang-cl",
             "configuration": "Release"
         },
         {
-            "name": "clang-debug",
+            "name": "clang-Debug",
             "configurePreset": "clang",
             "configuration": "Debug"
         },
         {
-            "name": "clang-release",
+            "name": "clang-Release",
             "configurePreset": "clang",
             "configuration": "Release"
         },
         {
-            "name": "gcc-debug",
+            "name": "gcc-Debug",
             "configurePreset": "gcc",
             "configuration": "Debug"
         },
         {
-            "name": "gcc-release",
+            "name": "gcc-Release",
             "configurePreset": "gcc",
             "configuration": "Release"
         }
     ],
     "testPresets": [
         {
-            "name": "msvc-debug",
+            "name": "msvc-Debug",
             "configurePreset": "msvc",
             "configuration": "Debug",
             "output": {
@@ -134,7 +134,7 @@
             }
         },
         {
-            "name": "msvc-release",
+            "name": "msvc-Release",
             "configurePreset": "msvc",
             "configuration": "Release",
             "output": {
@@ -142,7 +142,7 @@
             }
         },
         {
-            "name": "clang-cl-debug",
+            "name": "clang-cl-Debug",
             "configurePreset": "clang-cl",
             "configuration": "Debug",
             "output": {
@@ -150,7 +150,7 @@
             }
         },
         {
-            "name": "clang-cl-release",
+            "name": "clang-cl-Release",
             "configurePreset": "clang-cl",
             "configuration": "Release",
             "output": {
@@ -158,7 +158,7 @@
             }
         },
         {
-            "name": "clang-debug",
+            "name": "clang-Debug",
             "configurePreset": "clang",
             "configuration": "Debug",
             "output": {
@@ -166,7 +166,7 @@
             }
         },
         {
-            "name": "clang-release",
+            "name": "clang-Release",
             "configurePreset": "clang",
             "configuration": "Release",
             "output": {
@@ -174,7 +174,7 @@
             }
         },
         {
-            "name": "gcc-debug",
+            "name": "gcc-Debug",
             "configurePreset": "gcc",
             "configuration": "Debug",
             "output": {
@@ -182,7 +182,7 @@
             }
         },
         {
-            "name": "gcc-release",
+            "name": "gcc-Release",
             "configurePreset": "gcc",
             "configuration": "Release",
             "output": {

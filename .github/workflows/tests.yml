@@ -22,11 +22,15 @@ jobs:
             config: Debug
 
           - os: ubuntu-latest
+            compiler: gcc
+            config: Release
+
+          - os: ubuntu-latest
             compiler: clang
             config: Debug
 
           - os: ubuntu-latest
-            compiler: gcc
+            compiler: clang
             config: Release
 
           - os: windows-latest
@@ -59,10 +63,9 @@ jobs:
 
       - name: Initialize MSVC environment
         if: matrix.compiler == 'msvc'
-        uses: ilammy/msvc-dev-cmd@v1
+        uses: step-security/msvc-dev-cmd@v1
         with:
             arch: x64
-            vsversion: "2026"
 
       - name: Verify compiler
         if: runner.os == 'Linux'

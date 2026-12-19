@@ -1,14 +1,14 @@
 {
-  "timestamp_utc": "2026-12-19T11:31:53Z",
-  "compiler": "msvc 195237029",
-  "cplusplus": 199711,
+  "timestamp_utc": "2026-12-19T18:55:24Z",
+  "compiler": "clang 21.1.8 (++20251221033036+2078da43e25a-1~exp1~20251221153213.50)",
+  "cplusplus": 202302,
   "ndebug": true,
-  "os": "windows",
+  "os": "linux",
   "pointer_bits": 64,
-  "hardware_threads": 6,
-  "single_thread_fast_path_allowed": false,
-  "repeats": 15,
+  "hardware_threads": 4,
+  "single_thread_fast_path_allowed": true,
+  "repeats": 100,
   "min_time_ms": 20,
-  "thread_counts": [1, 2, 4, 6, 8],
+  "thread_counts": [1, 2, 4, 8, 16, 32],
   "sizeof": { "ilm_ref": 16, "std_shared_ptr": 16 }
 }

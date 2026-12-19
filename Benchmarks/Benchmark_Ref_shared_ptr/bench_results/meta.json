@@ -1,6 +1,6 @@
 {
-  "timestamp_utc": "2026-11-26T09:07:47Z",
-  "compiler": "msvc 195136260",
+  "timestamp_utc": "2026-12-19T11:31:53Z",
+  "compiler": "msvc 195237029",
   "cplusplus": 199711,
   "ndebug": true,
   "os": "windows",
@@ -10,5 +10,5 @@
   "repeats": 15,
   "min_time_ms": 20,
   "thread_counts": [1, 2, 4, 6, 8],
-  "sizeof": { "ilm_ref": 24, "std_shared_ptr": 16 }
+  "sizeof": { "ilm_ref": 16, "std_shared_ptr": 16 }
 }

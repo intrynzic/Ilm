@@ -110,15 +110,6 @@ int main(int argc, char** argv)
     std::cout << "intRef: " << *intRef << '\n';
     std::cout << "intRef address: " << intRef << '\n';
 
-    // Release ownership of the pointer
-    int* intPtr = intRef.Release();
-    std::cout << "intRef address after release: " << intRef << '\n';
-    std::cout << "intPtr: " << *intPtr << '\n';
-    std::cout << "intPtr address: " << intPtr << '\n';
-
-    // Since intRef was allocated with new and we released its ownership of the pointer, we have to manually clean it up by using delete.
-    delete intPtr;
-
     std::cin.get();
     return 0;
 }

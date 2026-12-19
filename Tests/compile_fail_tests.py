@@ -4,11 +4,15 @@ from __future__ import annotations
 
 import os
 import pathlib
+import platform
 import shlex
 import subprocess
 import sys
 
-here = pathlib.Path(__file__).resolve()
+if platform.system() == "Windows":
+    raise SystemExit("CompileFail tests are not supported on Windows!")
+
+here = pathlib.Path(__file__).resolve().parent
 root = here.parent
 compiler = shlex.split(os.environ.get("CXX", "c++"))
 standard = os.environ.get("ILM_CXX_STANDARD", "c++23")

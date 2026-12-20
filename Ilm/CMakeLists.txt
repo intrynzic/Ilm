@@ -15,7 +15,7 @@ target_sources(
         FILES src/include/Ilm/Ilm.hpp
 )
 
-# Optional 'import ilm;' target. A module has to be compiled, so it cannot be INTERFACE.
+# Link to Ilm as a C++ module: `import ilm;`
 if(ILM_ENABLE_MODULE)
     if(CMAKE_VERSION VERSION_LESS 4.5)
         message(FATAL_ERROR "ILM_ENABLE_MODULE needs CMake 4.5+ (for 'import std')!")
@@ -39,7 +39,7 @@ if(ILM_ENABLE_MODULE)
         PUBLIC
             FILE_SET CXX_MODULES
             BASE_DIRS src/include
-            FILES src/include/Ilm.ixx
+            FILES src/include/Ilm.cppm
     )
 endif()
 

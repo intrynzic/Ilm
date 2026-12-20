@@ -2,12 +2,17 @@
 add_library(ilm INTERFACE)
 add_library(ilm::ilm ALIAS ilm)
 
-target_compile_features(ilm INTERFACE cxx_std_23) # C++23
+target_compile_features(
+    ilm
+    INTERFACE
+        cxx_std_23
+)
 target_sources(
-    ilm INTERFACE
-    FILE_SET HEADERS
-    BASE_DIRS src/include
-    FILES src/include/Ilm/Ilm.hpp
+    ilm
+    INTERFACE
+        FILE_SET HEADERS
+        BASE_DIRS src/include
+        FILES src/include/Ilm/Ilm.hpp
 )
 
 # Optional 'import ilm;' target. A module has to be compiled, so it cannot be INTERFACE.
@@ -16,16 +21,25 @@ if(ILM_ENABLE_MODULE)
         message(FATAL_ERROR "ILM_ENABLE_MODULE needs CMake 4.5+ (for 'import std')!")
     endif()
 
-    add_library(ilm_module STATIC)
-    add_library(ilm::module ALIAS ilm_module)
+    add_library(IlmModule STATIC)
+    add_library(ilm::module ALIAS IlmModule)
 
-    target_compile_features(ilm_module PUBLIC cxx_std_23) # C++23
-    target_include_directories(ilm_module PRIVATE src/include)
+    target_compile_features(
+        IlmModule
+        PUBLIC
+            cxx_std_23
+    )
+    target_include_directories(
+        IlmModule
+        PRIVATE
+            src/include
+    )
     target_sources(
-        ilm_module PUBLIC
-        FILE_SET CXX_MODULES
-        BASE_DIRS src/include
-        FILES src/include/Ilm.ixx
+        IlmModule
+        PUBLIC
+            FILE_SET CXX_MODULES
+            BASE_DIRS src/include
+            FILES src/include/Ilm.ixx
     )
 endif()
 

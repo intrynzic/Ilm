@@ -19,6 +19,7 @@ set_target_properties(
 # Options
 option(ILM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(ILM_ENABLE_COMPILE_FAIL_TESTS "Run negative compilation tests" ON)
+option(ILM_ENABLE_BUILD_MODULE_TEST "Run the C++23 module build test" ${ILM_ENABLE_MODULE})
 
 # Unit testing executable
 ilm_add_program(
@@ -105,4 +106,33 @@ if(ILM_ENABLE_COMPILE_FAIL_TESTS AND NOT MSVC)
             "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/compile_fail_tests.py"
     )
+endif()
+
+# Build module test
+if(ILM_ENABLE_BUILD_MODULE_TEST)
+    ilm_add_program(IlmBuildModuleTest BuildModule/main.cpp)
+    target_include_directories(
+        IlmBuildModuleTest
+        PRIVATE
+            ${CMAKE_CURRENT_SOURCE_DIR}
+    )
+    target_link_libraries(
+        IlmBuildModuleTest
+        PRIVATE
+            ilm::module
+    )
+    set_target_properties(
+        IlmBuildModuleTest
+        PROPERTIES
+            FOLDER "Tests"
+    )
+    add_test(
+        NAME Ilm.BuildModuleTest
+        COMMAND IlmBuildModuleTest
+    )
+endif()
+
+# Guard against stale cache variables
+if(ILM_ENABLE_BUILD_MODULE_TEST AND NOT TARGET ilm::module)
+    message(FATAL_ERROR "ILM_ENABLE_BUILD_MODULE_TEST requires ILM_ENABLE_MODULE=ON")
 endif()

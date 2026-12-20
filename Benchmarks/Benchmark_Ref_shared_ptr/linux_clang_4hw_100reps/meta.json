@@ -1,6 +1,6 @@
 {
   "timestamp_utc": "2026-12-19T18:55:24Z",
-  "compiler": "clang 21.1.8 (++20251221033036+2078da43e25a-1~exp1~20251221153213.50)",
+  "compiler": "clang 21.1.8",
   "cplusplus": 202302,
   "ndebug": true,
   "os": "linux",

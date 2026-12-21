@@ -44,8 +44,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-            persist-credentials: false
-            submodules: recursive
+          persist-credentials: false
+          submodules: recursive
 
       - name: Install GCC 14
         if: matrix.compiler == 'gcc'
@@ -65,12 +65,12 @@ jobs:
         if: matrix.compiler == 'msvc'
         uses: step-security/msvc-dev-cmd@v1
         with:
-            arch: x64
+          arch: x64
 
       - name: Verify compiler
         if: runner.os == 'Linux'
         run: |
-            ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-14' }} --version
+          ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-14' }} --version
 
       - name: Configure
         run: cmake --preset ${{ matrix.compiler }}
@@ -90,8 +90,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-            persist-credentials: false
-            submodules: recursive
+          persist-credentials: false
+          submodules: recursive
 
       - name: Install Clang 21
         run: |
@@ -101,7 +101,6 @@ jobs:
           sudo /tmp/llvm.sh 21
 
       - name: Verify compiler
-        if: runner.os == 'Linux'
         run: clang++-21 --version
 
       - name: Configure
@@ -112,3 +111,59 @@ jobs:
 
       - name: Test
         run: ctest --preset clang-${{ env.config }} --output-on-failure --verbose
+
+  build-module-test:
+    name: C++23 Build Module / ${{ matrix.os }} / ${{ matrix.compiler }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            compiler: gcc
+
+          - os: ubuntu-latest
+            compiler: clang
+
+          - os: windows-latest
+            compiler: msvc
+    env:
+      config: Debug
+    steps:
+        - name: Checkout
+          uses: actions/checkout@v4
+          with:
+            persist-credentials: false
+            # Don't need googletest for the build-module test.
+            # submodules: recursive
+
+        - name: Install GCC 14
+          if: matrix.compiler == 'gcc'
+          run: |
+            sudo apt-get update
+            sudo apt-get install -y gcc-14 g++-14
+
+        - name: Install Clang 21
+          if: matrix.compiler == 'clang'
+          run: |
+            sudo apt-get update
+            wget https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
+            chmod +x /tmp/llvm.ssh
+            sudo /tmp/llvm.ssh 21
+
+        - name: Initialize MSVC environment
+          if: matrix.compiler == 'msvc'
+          uses: step-security/msvc-dev-cmd@v1
+          with:
+            arch: x64
+
+        - name: Verify compiler
+          if: runner.os == 'Linux'
+          run: |
+            ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-14' }} --version
+
+        - name: Configure
+          run: cmake --preset ${{ matrix.compiler }} -DILM_ENABLE_MODULE=ON
+
+        - name: Build module
+          run: cmake --build --preset ${{ matrix.compiler }}-${{ env.config }} --target IlmBuildModuleTest

@@ -15,7 +15,7 @@ target_compile_definitions(
     $<$<PLATFORM_ID:Windows>:_PLATFORM_WINDOWS>
     $<$<PLATFORM_ID:Linux>:_PLATFORM_LINUX>
     $<$<PLATFORM_ID:Darwin>:_PLATFORM_OSX>
-    $<$<CONFIG:Debug>:_DEBUG>
+    $<$<AND:$<CONFIG:Debug>,$<NOT:$<BOOL:${MSVC}>>>:_DEBUG> # _DEBUG is auto-defined by MSVC
     $<$<CONFIG:Release>:NDEBUG>
 )
 

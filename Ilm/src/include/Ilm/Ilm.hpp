@@ -998,19 +998,19 @@ namespace ilm
 // std::hash specializations
 namespace std
 {
-    ILM_EXPORT template <typename T>
+    template <typename T>
     struct hash<::ilm::Scope<T>>
     {
         size_t operator()(const ::ilm::Scope<T>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
     };
 
-    ILM_EXPORT template <typename T>
+    template <typename T>
     struct hash<::ilm::Ref<T>>
     {
         size_t operator()(const ::ilm::Ref<T>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
     };
 
-    ILM_EXPORT template <typename T>
+    template <typename T>
     struct hash<::ilm::WeakRef<T>>
     {
         size_t operator()(const ::ilm::WeakRef<T>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }

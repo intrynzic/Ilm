@@ -51,7 +51,7 @@ CheckOptions:
   - key: readability-identifier-naming.PreprocessorMacroCase
     value: UPPER_CASE
   - key: readability-identifier-naming.PreprocessorMacroPrefix
-    value: '_IE_'
+    value: 'ILM_'
 
   # Boolean naming convention (Is, Has, Can, Should)
   - key: readability-identifier-naming.BooleanFunctionPrefix

@@ -709,26 +709,22 @@ namespace ilm
     ILM_EXPORT template <typename T>
     class UnsafeRef : public detail::RefBase<T>
     {
+    private:
+        // UnsafeRef may only be created by calling ilm::UnsafeRefCast
+        constexpr explicit UnsafeRef(const Ref<T>& ref) noexcept { this->UnsafelyConstructFrom(ref); }
+
     public:
-        constexpr UnsafeRef(const Ref<T>& ref) noexcept { this->UnsafelyConstructFrom(ref); }
+        UnsafeRef(const UnsafeRef&)            = delete;
+        UnsafeRef& operator=(const UnsafeRef&) = delete;
+        UnsafeRef(UnsafeRef&&)                 = delete;
+        UnsafeRef& operator=(UnsafeRef&&)      = delete;
 
-        template <detail::DerivedFrom<T> T2>
-        constexpr UnsafeRef(const Ref<T2>& ref) noexcept
-        {
-            this->UnsafelyConstructFrom(ref);
-        }
+        UnsafeRef& operator=(const Ref<T>&) = delete;
+        UnsafeRef& operator=(Ref<T>&&)      = delete;
 
-        constexpr UnsafeRef(std::nullptr_t) noexcept
-            : detail::RefBase<T>(nullptr) { };
-
-        constexpr UnsafeRef()  = default;
+        // UnsafeRef may never be default-initialized.
+        UnsafeRef()            = delete;
         constexpr ~UnsafeRef() = default;
-
-        constexpr void Swap(UnsafeRef<T>& other) noexcept
-        {
-            if (this != &other)
-                this->SwapImpl(other);
-        }
 
         void IncRef() noexcept { this->IncRefImpl(); }
         void DecRef() noexcept { this->DecRefImpl(); }
@@ -737,31 +733,19 @@ namespace ilm
         void DecWeakRef() noexcept { this->DecWeakRefImpl(); }
 
         constexpr uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
-
         constexpr uint32_t WeakRefCount() const noexcept { return this->WeakRefCountImpl(); }
-
-        constexpr bool Valid() const noexcept { return this->Raw() != nullptr; }
-
-        constexpr explicit operator bool() const noexcept { return Valid(); }
-
-        constexpr UnsafeRef<T>& operator=(std::nullptr_t) noexcept
-        {
-            UnsafeRef<T>(nullptr).Swap(*this);
-            return *this;
-        }
-
-        // NOTE: To prevent accidental usages, we intentionally deleted the Ref assignment operator overloads.
-        constexpr UnsafeRef<T>& operator=(const Ref<T>&) = delete;
-        constexpr UnsafeRef<T>& operator=(Ref<T>&&)      = delete;
 
     private:
         template <typename T2>
         friend class UnsafeRef;
+
+        template <typename T2>
+        friend constexpr UnsafeRef<T2> UnsafeRefCast(const Ref<T2>&) noexcept;
     };
 
     // Unsafe cast and copy
     ILM_EXPORT template <typename T>
-    [[nodiscard]] UnsafeRef<T> UnsafeRefCast(const Ref<T>& ref) noexcept
+    [[nodiscard]] constexpr UnsafeRef<T> UnsafeRefCast(const Ref<T>& ref) noexcept
     {
         return UnsafeRef<T>(ref);
     }

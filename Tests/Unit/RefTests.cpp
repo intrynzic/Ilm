@@ -319,7 +319,7 @@ TEST(Ref, CustomDeleterSurvivesAliasAndWeakRef)
 TEST(WeakRef, WeakCountExcludesCollectiveStrongHold)
 {
     auto owner = ilm::CreateRef<int>(1);
-    ilm::UnsafeRef<int> counts(owner);
+    ilm::UnsafeRef<int> counts = ilm::UnsafeRefCast(owner);
     EXPECT_EQ(counts.WeakRefCount(), 0U);
     {
         ilm::WeakRef<int> w1(owner);
@@ -489,7 +489,7 @@ TEST(WeakRef, SelfAssignmentIsSafe)
     w = w;
     w = std::move(w);
     EXPECT_FALSE(w.Expired());
-    ilm::UnsafeRef<int> counts(owner);
+    ilm::UnsafeRef<int> counts = ilm::UnsafeRefCast(owner);
     EXPECT_EQ(counts.WeakRefCount(), 1U);
 }
 

@@ -29,12 +29,25 @@ target_compile_options(
 # ilm_add_program(<name> <sources>...)
 function(ilm_add_program name)
     add_executable(${name} ${ARGN})
-    target_link_libraries(${name} PRIVATE ilm::ilm ilm_dev_options)
+    target_link_libraries(
+        ${name}
+        PRIVATE
+            ilm::ilm
+            ilm_dev_options
+    )
     set_target_properties(
         ${name}
         PROPERTIES
             VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:${name}>
     )
+
+    if(ILM_ENABLE_MODULE)
+        target_link_libraries(
+            ${name}
+            PRIVATE
+                ilm::module
+        )
+    endif()
 
     if(ilm_ipo_supported)
         set_target_properties(${name} PROPERTIES INTERPROCEDURAL_OPTIMIZATION_RELEASE ON)

@@ -116,11 +116,6 @@ if(ILM_ENABLE_BUILD_MODULE_TEST)
         PRIVATE
             ${CMAKE_CURRENT_SOURCE_DIR}
     )
-    target_link_libraries(
-        IlmBuildModuleTest
-        PRIVATE
-            ilm::module
-    )
     set_target_properties(
         IlmBuildModuleTest
         PROPERTIES

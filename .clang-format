@@ -10,7 +10,7 @@ BracedInitializerIndentWidth: 4
 UseTab: Never
 ColumnLimit: 140
 InsertNewlineAtEOF: true
-LineEnding: CRLF
+LineEnding: LF
 Standard: Latest
 
 # Spaces

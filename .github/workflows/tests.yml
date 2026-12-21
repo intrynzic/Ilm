@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   unit-tests:
-    name: ${{ matrix.os }} / ${{ matrix.compiler }} / ${{ matrix.config }}
+    name: Unit Tests / ${{ matrix.os }} (${{ matrix.compiler }}, ${{ matrix.config }}, x64)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -82,7 +82,7 @@ jobs:
         run: ctest --preset ${{ matrix.compiler }}-${{ matrix.config }} --output-on-failure --verbose
 
   sanitizer-tests:
-    name: Ubuntu / Clang / ASan + UBSan
+    name: Sanitizer Tests / ubuntu-latest (clang, Debug, x64, ASan, UBSan)
     runs-on: ubuntu-latest
     env:
         config: Debug
@@ -113,7 +113,7 @@ jobs:
         run: ctest --preset clang-${{ env.config }} --output-on-failure --verbose
 
   build-module-test:
-    name: C++23 Build Module / ${{ matrix.os }} / ${{ matrix.compiler }}
+    name: Build Module Test / ${{ matrix.os }} (${{ matrix.compiler }}, Debug, x64)
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false

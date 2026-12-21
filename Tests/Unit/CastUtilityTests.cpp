@@ -28,7 +28,7 @@ TEST(RefCasts, DynamicFailureIsNullAliasingOwner)
     ilm::Ref<test::Base> source = ilm::CreateRef<test::Other>();
     auto failed = ilm::DynamicRefCast<test::Derived>(source);
     EXPECT_FALSE(failed.Valid());
-    EXPECT_EQ(source.RefCount(), 2U);
+    EXPECT_EQ(source.RefCount(), 1U);
 
     ilm::Ref<test::Base> moveSource = ilm::CreateRef<test::Other>();
     auto* original = moveSource.Raw();

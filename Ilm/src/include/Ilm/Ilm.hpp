@@ -211,13 +211,13 @@ namespace ilm
             constexpr ~RefBase() = default;
 
         public:
-            RefBase(const RefBase<T>&)               = delete;
-            RefBase<T>& operator=(const RefBase<T>&) = delete;
+            RefBase(const RefBase&)            = delete;
+            RefBase& operator=(const RefBase&) = delete;
 
         protected:
             constexpr T* GetRaw() const noexcept { return m_Ptr; }
 
-            constexpr void SwapImpl(RefBase<T>& other) noexcept
+            constexpr void SwapImpl(RefBase& other) noexcept
             {
                 std::swap(m_Ptr, other.m_Ptr);
                 std::swap(m_RefCount, other.m_RefCount);
@@ -545,18 +545,12 @@ namespace ilm
         }
 
         template <detail::DerivedFrom<T> T2>
-        constexpr Ref(const Ref<T2>& ref) noexcept
+        constexpr explicit Ref(const WeakRef<T2>& weak) noexcept
         {
-            this->CopyConstructFrom(ref);
+            this->ConstructFromWeak(weak);
         }
 
-        template <detail::AddsConst<T> T2>
-        constexpr Ref(const Ref<T2>& ref) noexcept
-        {
-            this->CopyConstructFrom(ref);
-        }
-
-        constexpr Ref(const Ref<T>& ref) noexcept { this->CopyConstructFrom(ref); }
+        constexpr explicit Ref(const WeakRef<T>& weak) noexcept { this->ConstructFromWeak(weak); }
 
         template <typename T2, typename T3>
         constexpr Ref(T2* newPtr, const Ref<T3>& owner) noexcept
@@ -571,28 +565,75 @@ namespace ilm
         }
 
         template <detail::DerivedFrom<T> T2>
+        constexpr Ref(const Ref<T2>& ref) noexcept
+        {
+            this->CopyConstructFrom(ref);
+        }
+
+        template <detail::AddsConst<T> T2>
+        constexpr Ref(const Ref<T2>& ref) noexcept
+        {
+            this->CopyConstructFrom(ref);
+        }
+
+        constexpr Ref(const Ref& ref) noexcept { this->CopyConstructFrom(ref); }
+
+        constexpr Ref& operator=(const Ref& other) noexcept
+        {
+            Ref(other).Swap(*this);
+            return *this;
+        }
+
+        template <detail::DerivedFrom<T> T2>
+        constexpr Ref& operator=(const Ref<T2>& other) noexcept
+        {
+            Ref(other).Swap(*this);
+            return *this;
+        }
+
+        template <detail::AddsConst<T> T2>
+        constexpr Ref& operator=(const Ref<T2>& other) noexcept
+        {
+            Ref(other).Swap(*this);
+            return *this;
+        }
+
+        template <detail::DerivedFrom<T> T2>
         constexpr Ref(Ref<T2>&& ref) noexcept
         {
             this->MoveConstructFrom(std::move(ref));
         }
 
-        constexpr Ref(Ref<T>&& ref) noexcept { this->MoveConstructFrom(std::move(ref)); }
+        constexpr Ref(Ref&& ref) noexcept { this->MoveConstructFrom(std::move(ref)); }
 
-        template <detail::DerivedFrom<T> T2>
-        constexpr explicit Ref(const WeakRef<T2>& weak) noexcept
+        constexpr Ref& operator=(Ref&& other) noexcept
         {
-            this->ConstructFromWeak(weak);
+            Ref(std::move(other)).Swap(*this);
+            return *this;
         }
 
-        constexpr explicit Ref(const WeakRef<T>& weak) noexcept { this->ConstructFromWeak(weak); }
+        template <detail::DerivedFrom<T> T2>
+        constexpr Ref& operator=(Ref<T2>&& other) noexcept
+        {
+            Ref(std::move(other)).Swap(*this);
+            return *this;
+        }
 
         constexpr Ref(std::nullptr_t) noexcept
-            : detail::RefBase<T>(nullptr) { };
+            : detail::RefBase<T>(nullptr)
+        {
+        }
+
+        constexpr Ref& operator=(std::nullptr_t) noexcept
+        {
+            Reset();
+            return *this;
+        }
 
         constexpr Ref() = default;
         constexpr ~Ref() noexcept { this->DecRefImpl(); }
 
-        constexpr void Swap(Ref<T>& other) noexcept
+        constexpr void Swap(Ref& other) noexcept
         {
             if (this != &other)
                 this->SwapImpl(other);
@@ -617,38 +658,6 @@ namespace ilm
         constexpr bool Valid() const noexcept { return Raw() != nullptr; }
 
         constexpr explicit operator bool() const noexcept { return Valid(); }
-
-        Ref<T>& operator=(const Ref<T>& other) noexcept
-        {
-            Ref<T>(other).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
-        constexpr Ref<T>& operator=(const Ref<T2>& other) noexcept
-        {
-            Ref<T>(other).Swap(*this);
-            return *this;
-        }
-
-        Ref<T>& operator=(Ref<T>&& other) noexcept
-        {
-            Ref<T>(std::move(other)).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
-        constexpr Ref<T>& operator=(Ref<T2>&& other) noexcept
-        {
-            Ref<T>(std::move(other)).Swap(*this);
-            return *this;
-        }
-
-        constexpr Ref<T>& operator=(std::nullptr_t) noexcept
-        {
-            Ref<T>(nullptr).Swap(*this);
-            return *this;
-        }
 
         constexpr T* operator->() const noexcept
             requires detail::NonVoid<T>
@@ -836,6 +845,19 @@ namespace ilm
             this->WeaklyConstructFrom(ref);
         }
 
+        constexpr WeakRef& operator=(const Ref<T>& other) noexcept
+        {
+            WeakRef(other).Swap(*this);
+            return *this;
+        }
+
+        template <detail::DerivedFrom<T> T2>
+        constexpr WeakRef& operator=(const Ref<T2>& other) noexcept
+        {
+            WeakRef(other).Swap(*this);
+            return *this;
+        }
+
         template <detail::DerivedFrom<T> T2>
         constexpr WeakRef(const WeakRef<T2>& weakRef) noexcept
         {
@@ -848,7 +870,27 @@ namespace ilm
             this->WeaklyConstructFrom(weakRef);
         }
 
-        constexpr WeakRef(const WeakRef<T>& weakRef) noexcept { this->WeaklyConstructFrom(weakRef); }
+        constexpr WeakRef(const WeakRef& weakRef) noexcept { this->WeaklyConstructFrom(weakRef); }
+
+        constexpr WeakRef& operator=(const WeakRef& other) noexcept
+        {
+            WeakRef(other).Swap(*this);
+            return *this;
+        }
+
+        template <detail::DerivedFrom<T> T2>
+        constexpr WeakRef& operator=(const WeakRef<T2>& other) noexcept
+        {
+            WeakRef(other).Swap(*this);
+            return *this;
+        }
+
+        template <detail::AddsConst<T> T2>
+        constexpr WeakRef& operator=(const WeakRef<T2>& other) noexcept
+        {
+            WeakRef(other).Swap(*this);
+            return *this;
+        }
 
         template <detail::DerivedFrom<T> T2>
         constexpr WeakRef(WeakRef<T2>&& weakRef) noexcept
@@ -856,21 +898,42 @@ namespace ilm
             this->MoveConstructFrom(std::move(weakRef));
         }
 
-        constexpr WeakRef(WeakRef<T>&& weakRef) noexcept { this->MoveConstructFrom(std::move(weakRef)); }
+        constexpr WeakRef(WeakRef&& weakRef) noexcept { this->MoveConstructFrom(std::move(weakRef)); }
+
+        constexpr WeakRef& operator=(WeakRef&& other) noexcept
+        {
+            WeakRef(std::move(other)).Swap(*this);
+            return *this;
+        }
+
+        template <detail::DerivedFrom<T> T2>
+        constexpr WeakRef& operator=(WeakRef<T2>&& other) noexcept
+        {
+            WeakRef(std::move(other)).Swap(*this);
+            return *this;
+        }
 
         constexpr WeakRef(std::nullptr_t) noexcept
-            : detail::RefBase<T>(nullptr) { };
+            : detail::RefBase<T>(nullptr)
+        {
+        }
+
+        constexpr WeakRef& operator=(std::nullptr_t) noexcept
+        {
+            Reset();
+            return *this;
+        }
 
         constexpr WeakRef() = default;
         constexpr ~WeakRef() noexcept { this->DecWeakRefImpl(); }
 
-        constexpr void Swap(WeakRef<T>& other) noexcept
+        constexpr void Swap(WeakRef& other) noexcept
         {
             if (this != &other)
                 this->SwapImpl(other);
         }
 
-        constexpr void Reset() noexcept { WeakRef<T>(nullptr).Swap(*this); }
+        constexpr void Reset() noexcept { WeakRef(nullptr).Swap(*this); }
 
         constexpr uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
 
@@ -884,68 +947,26 @@ namespace ilm
 
         constexpr explicit operator bool() const noexcept { return !Expired(); }
 
-        WeakRef<T>& operator=(const WeakRef<T>& other) noexcept
-        {
-            WeakRef<T>(other).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
-        constexpr WeakRef<T>& operator=(const WeakRef<T2>& other) noexcept
-        {
-            WeakRef<T>(other).Swap(*this);
-            return *this;
-        }
-
-        WeakRef<T>& operator=(WeakRef<T>&& other) noexcept
-        {
-            WeakRef<T>(std::move(other)).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
-        constexpr WeakRef<T>& operator=(WeakRef<T2>&& other) noexcept
-        {
-            WeakRef<T>(std::move(other)).Swap(*this);
-            return *this;
-        }
-
-        WeakRef<T>& operator=(const Ref<T>& ref) noexcept
-        {
-            WeakRef<T>(ref).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
-        constexpr WeakRef<T>& operator=(const Ref<T2>& ref) noexcept
-        {
-            WeakRef<T>(ref).Swap(*this);
-            return *this;
-        }
-
-        constexpr WeakRef<T>& operator=(std::nullptr_t) noexcept
-        {
-            WeakRef<T>(nullptr).Swap(*this);
-            return *this;
-        }
-
     private:
         template <typename T2>
         friend class WeakRef;
     };
 
+    // Stream << Scope<T, D>
     ILM_EXPORT template <typename _Elem, typename _Traits, typename T>
     std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const Scope<T>& ptr)
     {
         return ostream << ptr.Raw();
     }
 
+    // Stream << Ref<T>
     ILM_EXPORT template <typename _Elem, typename _Traits, typename T>
     std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const Ref<T>& ptr)
     {
         return ostream << ptr.Raw();
     }
 
+    // Stream << WeakRef<T>
     ILM_EXPORT template <typename _Elem, typename _Traits, typename T>
     std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const WeakRef<T>& ptr)
     {

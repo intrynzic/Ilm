@@ -412,17 +412,17 @@ namespace ilm
 
         template <detail::DerivedFrom<T> T2, typename D2>
             requires std::is_assignable_v<D&, D2&&>
-        constexpr Scope<T>& operator=(Scope<T2, D2>&& scope) noexcept
+        constexpr Scope& operator=(Scope<T2, D2>&& scope) noexcept
         {
             Reset(scope.Release());
             m_Deleter = std::move(scope.m_Deleter);
             return *this;
         }
 
-        constexpr Scope(Scope<T>&& scope) noexcept
+        constexpr Scope(Scope&& scope) noexcept
             : m_Ptr(scope.Release()), m_Deleter(std::move(scope.m_Deleter)) { };
 
-        constexpr Scope<T>& operator=(Scope<T>&& scope) noexcept
+        constexpr Scope& operator=(Scope&& scope) noexcept
         {
             Reset(scope.Release());
             m_Deleter = std::move(scope.m_Deleter);
@@ -434,14 +434,14 @@ namespace ilm
         {
         }
 
-        constexpr Scope<T>& operator=(std::nullptr_t) noexcept
+        constexpr Scope& operator=(std::nullptr_t) noexcept
         {
             Reset();
             return *this;
         }
 
-        Scope(Scope<T>&)               = delete;
-        Scope<T>& operator=(Scope<T>&) = delete;
+        Scope(Scope&)            = delete;
+        Scope& operator=(Scope&) = delete;
 
         constexpr Scope() = default;
 
@@ -451,7 +451,7 @@ namespace ilm
                 m_Deleter(m_Ptr);
         }
 
-        constexpr void Swap(Scope<T>& scope) noexcept
+        constexpr void Swap(Scope& scope) noexcept
         {
             std::swap(m_Ptr, scope.m_Ptr);
             std::swap(m_Deleter, scope.m_Deleter);

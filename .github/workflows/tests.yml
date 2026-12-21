@@ -47,11 +47,11 @@ jobs:
           persist-credentials: false
           submodules: recursive
 
-      - name: Install GCC 14
+      - name: Install GCC 15
         if: matrix.compiler == 'gcc'
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-14 g++-14
+          sudo apt-get install -y gcc-15 g++-15
 
       - name: Install Clang 21
         if: matrix.compiler == 'clang'
@@ -70,7 +70,7 @@ jobs:
       - name: Verify compiler
         if: runner.os == 'Linux'
         run: |
-          ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-14' }} --version
+          ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-15' }} --version
 
       - name: Configure
         run: cmake --preset ${{ matrix.compiler }}
@@ -136,11 +136,11 @@ jobs:
             persist-credentials: false
             submodules: recursive
 
-        - name: Install GCC 14
+        - name: Install GCC 15
           if: matrix.compiler == 'gcc'
           run: |
             sudo apt-get update
-            sudo apt-get install -y gcc-14 g++-14
+            sudo apt-get install -y gcc-15 g++-15
 
         - name: Install Clang 21
           if: matrix.compiler == 'clang'
@@ -159,7 +159,7 @@ jobs:
         - name: Verify compiler
           if: runner.os == 'Linux'
           run: |
-            ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-14' }} --version
+            ${{ matrix.compiler == 'clang' && 'clang++-21' || 'g++-15' }} --version
 
         - name: Configure
           run: cmake --preset ${{ matrix.compiler }} -DILM_ENABLE_MODULE=ON

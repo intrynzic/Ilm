@@ -129,8 +129,8 @@ namespace ilm
         class ControlBlockBase
         {
         public:
-            virtual ~ControlBlockBase()           = default;
-            virtual void DestroyObject() noexcept = 0;
+            virtual constexpr ~ControlBlockBase()           = default;
+            virtual constexpr void DestroyObject() noexcept = 0;
 
             uint32_t GetStrongs() const noexcept { return m_Strongs.load(std::memory_order_acquire); }
             uint32_t GetWeaks() const noexcept { return m_Weaks.load(std::memory_order_acquire) - (GetStrongs() != 0 ? 1 : 0); }
@@ -180,7 +180,7 @@ namespace ilm
         class ControlBlock final : public ControlBlockBase
         {
         public:
-            ControlBlock(T* ptr, D deleter) noexcept
+            constexpr ControlBlock(T* ptr, D deleter) noexcept
                 : m_Ptr(ptr), m_Deleter(std::move(deleter))
             {
             }
@@ -191,7 +191,7 @@ namespace ilm
             ControlBlock(ControlBlock&&)            = delete;
             ControlBlock& operator=(ControlBlock&&) = delete;
 
-            virtual void DestroyObject() noexcept override { m_Deleter(m_Ptr); }
+            virtual constexpr void DestroyObject() noexcept override { m_Deleter(m_Ptr); }
 
         private:
             T* m_Ptr;
@@ -252,7 +252,7 @@ namespace ilm
             }
 
             template <typename T2, typename D>
-            void ConstructFromRaw(T2* ptr, D deleter)
+            constexpr void ConstructFromRaw(T2* ptr, D deleter)
             {
                 m_Ptr      = static_cast<T*>(ptr);
                 m_RefCount = nullptr;
@@ -273,7 +273,7 @@ namespace ilm
             }
 
             template <typename T2>
-            void ConstructFromRaw(T2* ptr)
+            constexpr void ConstructFromRaw(T2* ptr)
             {
                 ConstructFromRaw(ptr, DefaultDelete<T2>{});
             }
@@ -536,10 +536,10 @@ namespace ilm
     class Ref : public detail::RefBase<T>
     {
     public:
-        explicit Ref(T* ptr) { this->ConstructFromRaw(ptr); }
+        constexpr explicit Ref(T* ptr) { this->ConstructFromRaw(ptr); }
 
         template <detail::DerivedFrom<T> T2>
-        explicit Ref(T2* ptr)
+        constexpr explicit Ref(T2* ptr)
         {
             this->ConstructFromRaw(ptr);
         }
@@ -639,15 +639,15 @@ namespace ilm
                 this->SwapImpl(other);
         }
 
+        constexpr void Reset(T* newPtr) noexcept { Ref(newPtr).Swap(*this); }
+
         template <detail::DerivedFrom<T> T2>
         constexpr void Reset(T2* newPtr) noexcept
         {
-            Ref<T>(newPtr).Swap(*this);
+            Reset(static_cast<T*>(newPtr));
         }
 
-        constexpr void Reset(T* newPtr) noexcept { Ref<T>(newPtr).Swap(*this); }
-
-        constexpr void Reset() noexcept { Ref<T>(nullptr).Swap(*this); }
+        constexpr void Reset() noexcept { Reset(static_cast<T*>(nullptr)); }
 
         constexpr uint32_t RefCount() const noexcept { return this->RefCountImpl(); }
 

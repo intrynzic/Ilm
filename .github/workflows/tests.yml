@@ -148,8 +148,8 @@ jobs:
           run: |
             sudo apt-get update
             wget https://apt.llvm.org/llvm.sh -O /tmp/llvm.sh
-            chmod +x /tmp/llvm.ssh
-            sudo /tmp/llvm.ssh 21
+            chmod +x /tmp/llvm.sh
+            sudo /tmp/llvm.sh 21
 
         - name: Initialize MSVC environment
           if: matrix.compiler == 'msvc'

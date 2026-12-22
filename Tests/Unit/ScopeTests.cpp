@@ -48,7 +48,10 @@ TEST(Scope, MultipleInheritanceAndDerivedResetUseOriginalAllocationPointer)
     test::MultipleInheritance::destructions = 0;
     ilm::Scope<test::Base> owner;
     owner.Reset(new test::MultipleInheritance);
-    EXPECT_NE(static_cast<void*>(owner.Raw()), static_cast<void*>(static_cast<test::MultipleInheritance*>(owner.Raw())));
+    EXPECT_NE(
+        static_cast<void*>(owner.Raw()),
+        static_cast<void*>(static_cast<test::MultipleInheritance*>(owner.Raw()))
+    );
     owner.Reset();
     EXPECT_EQ(test::MultipleInheritance::destructions, 1);
 }

@@ -335,7 +335,10 @@ namespace
 
         const Config& Cfg() const { return m_Cfg; }
 
-        bool Enabled(const char* name) const { return m_Cfg.filter.empty() || std::string(name).find(m_Cfg.filter) != std::string::npos; }
+        bool Enabled(const char* name) const
+        {
+            return m_Cfg.filter.empty() || std::string(name).find(m_Cfg.filter) != std::string::npos;
+        }
 
         bool Open()
         {
@@ -400,8 +403,14 @@ namespace
             for (size_t i = 0; i < n; ++i)
             {
                 const double med = Median(samples[i]);
-                std::
-                    fprintf(stderr, "  %-44s %-16s %10.3f ns/op   x%.2f\n", label, cases[i].impl.c_str(), med, base > 0 ? med / base : 0.0);
+                std::fprintf(
+                    stderr,
+                    "  %-44s %-16s %10.3f ns/op   x%.2f\n",
+                    label,
+                    cases[i].impl.c_str(),
+                    med,
+                    base > 0 ? med / base : 0.0
+                );
             }
             std::fprintf(stderr, "\n");
         }
@@ -952,7 +961,11 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                cases.push_back(Case{ I::Key, 1.0, [threads](uint64_t iters) -> double { return ContendedCopy<I>(threads, iters); } });
+                cases.push_back(
+                    Case{ I::Key,
+                          1.0,
+                          [threads](uint64_t iters) -> double { return ContendedCopy<I>(threads, iters); } }
+                );
             }
         );
 
@@ -978,7 +991,8 @@ namespace
                 AllocTracker::Enabled = false;
                 DoNotOptimize(p);
 
-                csv << I::Key << ',' << N << ',' << sizeof(P) << ',' << AllocTracker::Count << ',' << AllocTracker::Bytes << ',';
+                csv << I::Key << ',' << N << ',' << sizeof(P) << ',' << AllocTracker::Count << ','
+                    << AllocTracker::Bytes << ',';
                 if (AllocTracker::HasUsable)
                     csv << AllocTracker::Usable;
                 csv << '\n';
@@ -999,7 +1013,11 @@ namespace
         MeasureMemoryFor<1024>(csv);
         MeasureMemoryFor<4096>(csv);
 
-        std::fprintf(stderr, "Memory footprint written to %s\n\n", (std::filesystem::path(cfg.outDir) / "memory.csv").string().c_str());
+        std::fprintf(
+            stderr,
+            "Memory footprint written to %s\n\n",
+            (std::filesystem::path(cfg.outDir) / "memory.csv").string().c_str()
+        );
     }
 
     // ----------------------------------------------------------------------------
@@ -1093,7 +1111,8 @@ namespace
         for (size_t i = 0; i < threadCounts.size(); ++i)
             f << (i ? ", " : "") << threadCounts[i];
         f << "],\n";
-        f << "  \"sizeof\": { \"ilm_ref\": " << sizeof(ilm::Ref<int>) << ", \"std_shared_ptr\": " << sizeof(std::shared_ptr<int>) << " }\n";
+        f << "  \"sizeof\": { \"ilm_ref\": " << sizeof(ilm::Ref<int>)
+          << ", \"std_shared_ptr\": " << sizeof(std::shared_ptr<int>) << " }\n";
         f << "}\n";
     }
 
@@ -1164,7 +1183,10 @@ int main(int argc, char** argv)
     }
 
 #if !defined(NDEBUG)
-    std::fprintf(stderr, "WARNING: NDEBUG is not defined. These numbers are only meaningful for an optimized (Release) build.\n\n");
+    std::fprintf(
+        stderr,
+        "WARNING: NDEBUG is not defined. These numbers are only meaningful for an optimized (Release) build.\n\n"
+    );
 #endif
 
     // libstdc++'s shared_ptr skips atomic refcount operations while the process is

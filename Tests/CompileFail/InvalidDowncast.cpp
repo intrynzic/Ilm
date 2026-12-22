@@ -1,8 +1,13 @@
 #include <Ilm/Ilm.hpp>
 
 
-struct Base {};
-struct Derived : Base {};
+struct Base
+{
+};
+
+struct Derived : Base
+{
+};
 
 int main()
 {

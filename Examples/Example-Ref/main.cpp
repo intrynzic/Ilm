@@ -7,7 +7,9 @@ class ExampleClass
 {
 public:
     constexpr ExampleClass(float f1, float f2, int64_t i1) noexcept
-        : m_F1(f1), m_F2(f2), m_I1(i1) { };
+        : m_F1(f1), m_F2(f2), m_I1(i1)
+    {
+    }
 
     ExampleClass() = default;
 
@@ -27,11 +29,14 @@ class BaseClass
 {
 public:
     constexpr BaseClass(int number) noexcept
-        : m_Number(number) { };
+        : m_Number(number)
+    {
+    }
 
     BaseClass() = default;
 
-    // This destructor must be marked virtual to allow the destructors of any child classes to also be called when this object is free'd.
+    // This destructor must be marked virtual to allow the destructors of any child classes to also be called when this
+    // object is free'd.
     virtual ~BaseClass() noexcept { std::cout << "BaseClass .dtor called on " << this << '\n'; }
 
     virtual void DoSomething() const noexcept     = 0;
@@ -47,14 +52,22 @@ class DerivedClass : public BaseClass
 {
 public:
     constexpr DerivedClass(int number) noexcept
-        : BaseClass(number) { };
+        : BaseClass(number)
+    {
+    }
 
     // This destructor will always be called before BaseClass's destructor.
     virtual ~DerivedClass() noexcept { std::cout << "DerivedClass .dtor called on " << this << '\n'; }
 
-    virtual void DoSomething() const noexcept override { std::cout << "DerivedClass::DoSomething() called on " << this << '\n'; }
+    virtual void DoSomething() const noexcept override
+    {
+        std::cout << "DerivedClass::DoSomething() called on " << this << '\n';
+    }
 
-    virtual void DoSomethingElse() const noexcept override { std::cout << "DerivedClass::DoSomethingElse() called on " << this << '\n'; }
+    virtual void DoSomethingElse() const noexcept override
+    {
+        std::cout << "DerivedClass::DoSomethingElse() called on " << this << '\n';
+    }
 };
 
 int main(int argc, char** argv)
@@ -78,8 +91,8 @@ int main(int argc, char** argv)
     std::cout << "constructedRef F2: " << constructedRef->GetF2() << '\n';
     std::cout << "constructedRef I1: " << constructedRef->GetI1() << '\n';
 
-    // When releasing the reference held by constructedRefCopy, the underlying data pointed to by constructedRef does not
-    // get free'd yet since the reference count hasn't yet hit 0
+    // When releasing the reference held by constructedRefCopy, the underlying data pointed to by constructedRef does
+    // not get free'd yet since the reference count hasn't yet hit 0
     constructedRefCopy = nullptr;
     std::cout << "constructedRef ref-count after release: " << constructedRef.RefCount() << '\n';
 
@@ -92,8 +105,9 @@ int main(int argc, char** argv)
     baseClassRef->DoSomethingElse();
     std::cout << "baseClassRef Number: " << baseClassRef->GetNumber() << '\n';
 
-    // Calling Reset will decrement the reference count, in this instance since this pointer is unique (only holds 1 reference)
-    // the count will hit 0 and the memory will be free'd. This will call the DerivedClass's and BaseClass's destructors.
+    // Calling Reset will decrement the reference count, in this instance since this pointer is unique (only holds 1
+    // reference) the count will hit 0 and the memory will be free'd. This will call the DerivedClass's and BaseClass's
+    // destructors.
     baseClassRef.Reset();
 
     // When 'scopedRef' falls out of scope, the reference count on this object will hit 0 causing it to be free'd.

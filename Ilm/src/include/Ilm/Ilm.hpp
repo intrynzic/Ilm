@@ -88,10 +88,11 @@ namespace ilm
         template <typename T>
         concept NonArray = !std::is_array_v<T>;
 
-        // T2 is the same type as T (ignoring cv) or T has a virtual destructor, so deleting a T2 through a T* is well-defined.
-        // This is meant to guard against UB during delete.
+        // T2 is the same type as T (ignoring cv) or T has a virtual destructor, so deleting a T2 through a T* is
+        // well-defined. This is meant to guard against UB during delete.
         template <typename T, typename T2>
-        constexpr bool IsSafeToDeleteAs = std::is_same_v<std::remove_cv_t<T>, std::remove_cv_t<T2>> || std::has_virtual_destructor_v<T>;
+        constexpr bool IsSafeToDeleteAs = std::is_same_v<std::remove_cv_t<T>, std::remove_cv_t<T2>>
+                                          || std::has_virtual_destructor_v<T>;
 
         // Base case template for checking if a type is an instantiation of Ref/WeakRef.
         template <typename T>
@@ -127,7 +128,11 @@ namespace ilm
             virtual constexpr void DestroyObject() noexcept = 0;
 
             uint32_t GetStrongs() const noexcept { return m_Strongs.load(std::memory_order_acquire); }
-            uint32_t GetWeaks() const noexcept { return m_Weaks.load(std::memory_order_acquire) - (GetStrongs() != 0 ? 1 : 0); }
+
+            uint32_t GetWeaks() const noexcept
+            {
+                return m_Weaks.load(std::memory_order_acquire) - (GetStrongs() != 0 ? 1 : 0);
+            }
 
             void IncRef() noexcept { m_Strongs.fetch_add(1, std::memory_order_relaxed); }
 
@@ -139,7 +144,12 @@ namespace ilm
                 unsigned count = m_Strongs.load(std::memory_order_relaxed);
                 while (count != 0)
                 {
-                    if (m_Strongs.compare_exchange_weak(count, count + 1, std::memory_order_acq_rel, std::memory_order_relaxed))
+                    if (m_Strongs.compare_exchange_weak(
+                            count,
+                            count + 1,
+                            std::memory_order_acq_rel,
+                            std::memory_order_relaxed
+                        ))
                         return true;
                 }
 
@@ -367,7 +377,10 @@ namespace ilm
         template <detail::PtrConvertibleTo<T> T2>
         constexpr DefaultDelete(const DefaultDelete<T2>&) noexcept
         {
-            static_assert(detail::IsSafeToDeleteAs<T, T2>, "Deleting a derived type through a base requires a virtual destructor!");
+            static_assert(
+                detail::IsSafeToDeleteAs<T, T2>,
+                "Deleting a derived type through a base requires a virtual destructor!"
+            );
         }
 
         constexpr void operator()(T* ptr) const noexcept
@@ -505,7 +518,10 @@ namespace ilm
         static constexpr void AssertSafeDelete() noexcept
         {
             if constexpr (std::is_same_v<D, DefaultDelete<T>>)
-                static_assert(detail::IsSafeToDeleteAs<T, T2>, "Scope<Base> can only own a derived type if Base has a virtual destructor!");
+                static_assert(
+                    detail::IsSafeToDeleteAs<T, T2>,
+                    "Scope<Base> can only own a derived type if Base has a virtual destructor!"
+                );
         }
 
     private:

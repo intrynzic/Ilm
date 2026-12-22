@@ -3,6 +3,7 @@ package = false
 
 [dependency-groups]
 dev = [
+    "clang-format>=23.1.8",
     "cmakefmt>=2.4.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",

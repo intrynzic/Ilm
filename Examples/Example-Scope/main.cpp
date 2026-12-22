@@ -7,7 +7,9 @@ class ExampleClass
 {
 public:
     constexpr ExampleClass(float f1, float f2, int64_t i1) noexcept
-        : m_F1(f1), m_F2(f2), m_I1(i1) { };
+        : m_F1(f1), m_F2(f2), m_I1(i1)
+    {
+    }
 
     ExampleClass() = default;
 
@@ -27,11 +29,14 @@ class BaseClass
 {
 public:
     constexpr BaseClass(int number) noexcept
-        : m_Number(number) { };
+        : m_Number(number)
+    {
+    }
 
     BaseClass() = default;
 
-    // This destructor must be marked virtual to allow the destructors of any child classes to also be called when this object is free'd.
+    // This destructor must be marked virtual to allow the destructors of any child classes to also be called when this
+    // object is free'd.
     virtual ~BaseClass() noexcept { std::cout << "BaseClass .dtor called on " << this << '\n'; }
 
     virtual void DoSomething() const noexcept     = 0;
@@ -47,14 +52,22 @@ class DerivedClass : public BaseClass
 {
 public:
     constexpr DerivedClass(int number) noexcept
-        : BaseClass(number) { };
+        : BaseClass(number)
+    {
+    }
 
     // This destructor will always be called before BaseClass's destructor.
     virtual ~DerivedClass() noexcept { std::cout << "DerivedClass .dtor called on " << this << '\n'; }
 
-    virtual void DoSomething() const noexcept override { std::cout << "DerivedClass::DoSomething() called on " << this << '\n'; }
+    virtual void DoSomething() const noexcept override
+    {
+        std::cout << "DerivedClass::DoSomething() called on " << this << '\n';
+    }
 
-    virtual void DoSomethingElse() const noexcept override { std::cout << "DerivedClass::DoSomethingElse() called on " << this << '\n'; }
+    virtual void DoSomethingElse() const noexcept override
+    {
+        std::cout << "DerivedClass::DoSomethingElse() called on " << this << '\n';
+    }
 };
 
 int main(int argc, char** argv)
@@ -110,7 +123,8 @@ int main(int argc, char** argv)
     std::cout << "intPtr: " << *intPtr << '\n';
     std::cout << "intPtr address: " << intPtr << '\n';
 
-    // Since intScope was allocated with new and we released its ownership of the pointer, we have to manually clean it up by using delete.
+    // Since intScope was allocated with new and we released its ownership of the pointer, we have to manually clean it
+    // up by using delete.
     delete intPtr;
 
     std::cin.get();

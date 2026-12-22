@@ -639,10 +639,10 @@ namespace ilm
                 this->SwapImpl(other);
         }
 
-        constexpr void Reset(T* newPtr) noexcept { Ref(newPtr).Swap(*this); }
+        constexpr void Reset(T* newPtr) { Ref(newPtr).Swap(*this); }
 
         template <detail::DerivedFrom<T> T2>
-        constexpr void Reset(T2* newPtr) noexcept
+        constexpr void Reset(T2* newPtr)
         {
             Reset(static_cast<T*>(newPtr));
         }

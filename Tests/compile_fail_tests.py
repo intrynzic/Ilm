@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Require every negative test translation unit to be rejected by the compiler."""
+
 from __future__ import annotations
 
 import os
@@ -25,7 +26,9 @@ if not sources:
 failed = []
 for source in sources:
     command = compiler + [f"-std={standard}", "-fsyntax-only", "-I", str(include), str(source)]
-    result = subprocess.run(command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
+    result = subprocess.run(
+        command, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False
+    )
     if result.returncode == 0:
         failed.append(source.name)
         print(f"FAIL: {source.name} unexpectedly compiled")

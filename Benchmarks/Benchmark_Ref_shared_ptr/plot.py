@@ -95,7 +95,11 @@ def summarize(df, value="ns_per_op"):
 def footer_text(meta):
     if not meta:
         return ""
-    bits = [meta.get("compiler", ""), f"{meta.get('hardware_threads', '?')} hw threads", meta.get("os", "")]
+    bits = [
+        meta.get("compiler", ""),
+        f"{meta.get('hardware_threads', '?')} hw threads",
+        meta.get("os", ""),
+    ]
     if not meta.get("ndebug", True):
         bits.append("NOT OPTIMIZED (no NDEBUG)")
     if meta.get("single_thread_fast_path_allowed"):
@@ -113,15 +117,27 @@ def finish(fig, meta, path, show):
     print(f"wrote {path}")
     if show:
         import matplotlib.pyplot as plt
+
         plt.show()
     import matplotlib.pyplot as plt
+
     plt.close(fig)
 
 
 # ---------------------------------------------------------------------------
 # Plots
 # ---------------------------------------------------------------------------
-def line_plot(summary, bench, outdir, fmt, meta, show, logx=True, logy=False, value_label="Time per operation (ns)"):
+def line_plot(
+    summary,
+    bench,
+    outdir,
+    fmt,
+    meta,
+    show,
+    logx=True,
+    logy=False,
+    value_label="Time per operation (ns)",
+):
     import matplotlib.pyplot as plt
 
     s = summary[summary.benchmark == bench]
@@ -132,7 +148,13 @@ def line_plot(summary, bench, outdir, fmt, meta, show, logx=True, logy=False, va
     fig, ax = plt.subplots(figsize=(8, 5))
     for impl in ordered_impls(s.impl.unique()):
         d = s[s.impl == impl].sort_values("param")
-        ax.plot(d.param, d["median"], marker=IMPL_MARKER.get(impl, "o"), color=IMPL_COLOR.get(impl), label=label(impl))
+        ax.plot(
+            d.param,
+            d["median"],
+            marker=IMPL_MARKER.get(impl, "o"),
+            color=IMPL_COLOR.get(impl),
+            label=label(impl),
+        )
         ax.fill_between(d.param, d.q25, d.q75, color=IMPL_COLOR.get(impl), alpha=0.18, linewidth=0)
 
     if logx:
@@ -168,14 +190,23 @@ def scalar_bars(df, outdir, fmt, meta, show):
         for b in benches:
             r = s[(s.benchmark == b) & (s.impl == impl)]
             if r.empty:
-                med.append(np.nan); err_lo.append(0); err_hi.append(0)
+                med.append(np.nan)
+                err_lo.append(0)
+                err_hi.append(0)
                 continue
             r = r.iloc[0]
             med.append(r["median"])
             err_lo.append(r["median"] - r.q25)
             err_hi.append(r.q75 - r["median"])
-        ax.bar(x + (k - (len(impls) - 1) / 2) * width, med, width, yerr=[err_lo, err_hi], capsize=2,
-               color=IMPL_COLOR.get(impl), label=label(impl))
+        ax.bar(
+            x + (k - (len(impls) - 1) / 2) * width,
+            med,
+            width,
+            yerr=[err_lo, err_hi],
+            capsize=2,
+            color=IMPL_COLOR.get(impl),
+            label=label(impl),
+        )
 
     ax.set_xticks(x)
     ax.set_xticklabels([b.replace("_", "\n") for b in benches], fontsize=8)
@@ -193,19 +224,34 @@ def contended(df, summary_unused, outdir, fmt, meta, show):
     d = df[df.benchmark == "contended_copy"].copy()
     if d.empty:
         return
-    d["throughput_mops"] = d.threads / d.ns_per_op * 1e3  # total copy+destroy ops/s across all threads, in millions
+    d["throughput_mops"] = (
+        d.threads / d.ns_per_op * 1e3
+    )  # total copy+destroy ops/s across all threads, in millions
     lat = summarize(d, "ns_per_op")
     thr = summarize(d, "throughput_mops")
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 5))
     for ax, s, ylabel, title in (
         (axes[0], lat, "Latency per copy + destroy (ns)", "Per-thread latency (lower is better)"),
-        (axes[1], thr, "Total throughput (million copies/s)", "Aggregate throughput (higher is better)"),
+        (
+            axes[1],
+            thr,
+            "Total throughput (million copies/s)",
+            "Aggregate throughput (higher is better)",
+        ),
     ):
         for impl in ordered_impls(s.impl.unique()):
             r = s[s.impl == impl].sort_values("param")
-            ax.plot(r.param, r["median"], marker=IMPL_MARKER.get(impl, "o"), color=IMPL_COLOR.get(impl), label=label(impl))
-            ax.fill_between(r.param, r.q25, r.q75, color=IMPL_COLOR.get(impl), alpha=0.18, linewidth=0)
+            ax.plot(
+                r.param,
+                r["median"],
+                marker=IMPL_MARKER.get(impl, "o"),
+                color=IMPL_COLOR.get(impl),
+                label=label(impl),
+            )
+            ax.fill_between(
+                r.param, r.q25, r.q75, color=IMPL_COLOR.get(impl), alpha=0.18, linewidth=0
+            )
         ax.set_xscale("log", base=2)
         ax.set_xlabel("Threads")
         ax.set_ylabel(ylabel)
@@ -223,7 +269,10 @@ def contended(df, summary_unused, outdir, fmt, meta, show):
 
 
 def relative(summary, outdir, fmt, meta, show):
-    """Ratio of baseline median / ilm::Ref median for every benchmark point. > 1 means ilm::Ref is faster."""
+    """
+    Ratio of baseline median / ilm::Ref median for every benchmark point.
+    > 1 means ilm::Ref is faster.
+    """
     import matplotlib.pyplot as plt
 
     if "ilm_ref" not in set(summary.impl):
@@ -254,10 +303,22 @@ def relative(summary, outdir, fmt, meta, show):
 
     fig, ax = plt.subplots(figsize=(10, max(5, 0.32 * len(names) + 1.5)))
     for k, base in enumerate(("std_make_shared", "std_shared_new")):
-        vals = [r[(r.name == n) & (r.baseline == base)].ratio.iloc[0] if not r[(r.name == n) & (r.baseline == base)].empty else np.nan for n in names]
+        vals = [
+            r[(r.name == n) & (r.baseline == base)].ratio.iloc[0]
+            if not r[(r.name == n) & (r.baseline == base)].empty
+            else np.nan
+            for n in names
+        ]
         vals = np.array(vals, dtype=float)
         # Diverge from 1.0: bars to the right = ilm::Ref faster, to the left = slower
-        ax.barh(y + (k - 0.5) * height, vals - 1.0, height, left=1.0, color=IMPL_COLOR[base], label=f"vs {label(base)}")
+        ax.barh(
+            y + (k - 0.5) * height,
+            vals - 1.0,
+            height,
+            left=1.0,
+            color=IMPL_COLOR[base],
+            label=f"vs {label(base)}",
+        )
 
     ax.axvline(1.0, color="black", linewidth=1)
     ax.set_xscale("log")
@@ -270,7 +331,10 @@ def relative(summary, outdir, fmt, meta, show):
     ax.set_yticks(y)
     ax.set_yticklabels(names, fontsize=8)
     ax.invert_yaxis()
-    ax.set_xlabel("Speedup of ilm::Ref = baseline time / ilm::Ref time (log scale).  Left of 1x: ilm::Ref slower.  Right: faster.")
+    ax.set_xlabel(
+        "Speedup of ilm::Ref = baseline time / ilm::Ref time (log scale).  "
+        "Left of 1x: ilm::Ref slower.  Right: faster."
+    )
     ax.set_title("ilm::Ref relative to std::shared_ptr")
     ax.grid(True, axis="x", which="both", alpha=0.25)
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.05), ncol=2, frameon=False)
@@ -293,28 +357,49 @@ def memory(mem, outdir, fmt, meta, show):
     # Handle size and allocation count
     first = mem[mem.object_size == mem.object_size.min()].set_index("impl")
     x = np.arange(len(impls))
-    axes[0].bar(x, [first.loc[i, "sizeof_ptr"] for i in impls], color=[IMPL_COLOR.get(i) for i in impls])
+    axes[0].bar(
+        x, [first.loc[i, "sizeof_ptr"] for i in impls], color=[IMPL_COLOR.get(i) for i in impls]
+    )
     axes[0].set_xticks(x)
     axes[0].set_xticklabels([label(i) for i in impls], rotation=15, fontsize=8)
     axes[0].set_ylabel("sizeof(handle) in bytes")
     axes[0].set_title("Handle size")
     for xi, i in zip(x, impls):
-        axes[0].text(xi, first.loc[i, "sizeof_ptr"], f"{int(first.loc[i, 'sizeof_ptr'])}", ha="center", va="bottom")
+        axes[0].text(
+            xi,
+            first.loc[i, "sizeof_ptr"],
+            f"{int(first.loc[i, 'sizeof_ptr'])}",
+            ha="center",
+            va="bottom",
+        )
 
-    axes[1].bar(x, [first.loc[i, "allocations"] for i in impls], color=[IMPL_COLOR.get(i) for i in impls])
+    axes[1].bar(
+        x, [first.loc[i, "allocations"] for i in impls], color=[IMPL_COLOR.get(i) for i in impls]
+    )
     axes[1].set_xticks(x)
     axes[1].set_xticklabels([label(i) for i in impls], rotation=15, fontsize=8)
     axes[1].set_ylabel("Heap allocations per object")
     axes[1].set_title("Allocations to create one object")
     axes[1].set_ylim(0, mem.allocations.max() + 1)
     for xi, i in zip(x, impls):
-        axes[1].text(xi, first.loc[i, "allocations"], f"{int(first.loc[i, 'allocations'])}", ha="center", va="bottom")
+        axes[1].text(
+            xi,
+            first.loc[i, "allocations"],
+            f"{int(first.loc[i, 'allocations'])}",
+            ha="center",
+            va="bottom",
+        )
 
     # Overhead vs object size
     for impl in impls:
         d = mem[mem.impl == impl].sort_values("object_size")
-        axes[2].plot(d.object_size, d[bytes_col] - d.object_size, marker=IMPL_MARKER.get(impl, "o"),
-                     color=IMPL_COLOR.get(impl), label=label(impl))
+        axes[2].plot(
+            d.object_size,
+            d[bytes_col] - d.object_size,
+            marker=IMPL_MARKER.get(impl, "o"),
+            color=IMPL_COLOR.get(impl),
+            label=label(impl),
+        )
     axes[2].set_xscale("log", base=2)
     axes[2].set_xlabel("Object size (bytes)")
     axes[2].set_ylabel(f"Overhead per object ({bytes_name} - object size)")
@@ -327,9 +412,13 @@ def memory(mem, outdir, fmt, meta, show):
 
 # ---------------------------------------------------------------------------
 def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     ap.add_argument("results_dir", type=Path)
-    ap.add_argument("--out", type=Path, default=None, help="output directory (default: <results_dir>/plots)")
+    ap.add_argument(
+        "--out", type=Path, default=None, help="output directory (default: <results_dir>/plots)"
+    )
     ap.add_argument("--format", default="png", choices=["png", "svg", "pdf"])
     ap.add_argument("--dpi", type=int, default=150)
     ap.add_argument("--show", action="store_true", help="also open interactive windows")
@@ -339,7 +428,14 @@ def main():
         matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    plt.rcParams.update({"figure.dpi": 100, "savefig.dpi": args.dpi, "axes.spines.top": False, "axes.spines.right": False})
+    plt.rcParams.update(
+        {
+            "figure.dpi": 100,
+            "savefig.dpi": args.dpi,
+            "axes.spines.top": False,
+            "axes.spines.right": False,
+        }
+    )
 
     timings = args.results_dir / "timings.csv"
     if not timings.exists():

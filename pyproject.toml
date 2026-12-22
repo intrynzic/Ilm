@@ -46,7 +46,7 @@ exclude = [
     "vendor",
     "Vendor"
 ]
-line-length = 130
+line-length = 100
 indent-width = 4
 target-version = "py314"
 

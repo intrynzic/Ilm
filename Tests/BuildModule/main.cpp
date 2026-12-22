@@ -1,5 +1,5 @@
 // BuildModule test: names and instantiates the public Ilm API through `import ilm;`
-// Performs a coverage test over the public API and fully-instantiates all templates. 
+// Performs a coverage test over the public API and fully-instantiates all templates.
 import std;
 import ilm;
 

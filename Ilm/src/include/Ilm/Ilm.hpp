@@ -35,7 +35,7 @@
 
 #ifdef ILM_BUILD_MODULE
 #    define ILM_EXPORT export
-import std;
+// `import std;` lives in Ilm.cppm: GCC rejects imports that come from an #include.
 #else
 #    define ILM_EXPORT
 #    include <atomic>

@@ -318,7 +318,7 @@ TEST(Ref, CustomDeleterSurvivesAliasAndWeakRef)
 
 TEST(WeakRef, WeakCountExcludesCollectiveStrongHold)
 {
-    auto owner = ilm::CreateRef<int>(1);
+    auto owner                 = ilm::CreateRef<int>(1);
     ilm::UnsafeRef<int> counts = ilm::UnsafeRefCast(owner);
     EXPECT_EQ(counts.WeakRefCount(), 0U);
     {

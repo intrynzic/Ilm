@@ -10,7 +10,7 @@
 TEST(RefCasts, StaticAndDynamicCasts)
 {
     auto derived = ilm::CreateRef<test::Derived>();
-    auto base = ilm::StaticRefCast<test::Base>(derived);
+    auto base    = ilm::StaticRefCast<test::Base>(derived);
     EXPECT_EQ(derived.RefCount(), 2U);
 
     auto moved = ilm::StaticRefCast<test::Derived>(std::move(derived));
@@ -18,7 +18,7 @@ TEST(RefCasts, StaticAndDynamicCasts)
     EXPECT_EQ(moved.RefCount(), 2U);
 
     ilm::Ref<test::Base> polymorphic = ilm::CreateRef<test::Derived>();
-    auto down = ilm::DynamicRefCast<test::Derived>(polymorphic);
+    auto down                        = ilm::DynamicRefCast<test::Derived>(polymorphic);
     ASSERT_TRUE(down);
     EXPECT_EQ(down->derivedValue, 29);
 }
@@ -26,13 +26,13 @@ TEST(RefCasts, StaticAndDynamicCasts)
 TEST(RefCasts, DynamicFailureIsNullAliasingOwner)
 {
     ilm::Ref<test::Base> source = ilm::CreateRef<test::Other>();
-    auto failed = ilm::DynamicRefCast<test::Derived>(source);
+    auto failed                 = ilm::DynamicRefCast<test::Derived>(source);
     EXPECT_FALSE(failed.Valid());
     EXPECT_EQ(source.RefCount(), 1U);
 
     ilm::Ref<test::Base> moveSource = ilm::CreateRef<test::Other>();
-    auto* original = moveSource.Raw();
-    auto failedMove = ilm::DynamicRefCast<test::Derived>(std::move(moveSource));
+    auto* original                  = moveSource.Raw();
+    auto failedMove                 = ilm::DynamicRefCast<test::Derived>(std::move(moveSource));
     EXPECT_EQ(moveSource.Raw(), original);
     EXPECT_TRUE(moveSource);
     EXPECT_FALSE(failedMove);
@@ -41,12 +41,12 @@ TEST(RefCasts, DynamicFailureIsNullAliasingOwner)
 
 TEST(RefCasts, ReinterpretConstAndUnsafe)
 {
-    auto value = ilm::CreateRef<int>(123);
+    auto value         = ilm::CreateRef<int>(123);
     auto reinterpreted = ilm::ReinterpretRefCast<unsigned int>(value);
     EXPECT_EQ(value.RefCount(), 2U);
 
     ilm::Ref<const int> constValue = value;
-    auto mutableValue = ilm::ConstRefCast<int>(constValue);
+    auto mutableValue              = ilm::ConstRefCast<int>(constValue);
     EXPECT_EQ(mutableValue.Raw(), value.Raw());
 
     auto unsafe = ilm::UnsafeRefCast(value);

@@ -72,12 +72,12 @@ namespace ilm
     // Contains internal implementation details.
     namespace detail
     {
-        // T2 is the same class as, or is derived from, Base.
-        // Deliberately identical to the old std::is_base_of_v<Base, T2> constraint
-        // (NOTE: not std::derived_from, which additionally demands public, unambiguous inheritance).
-        // Usage: template<detail::DerivedFrom<T> T2> means T2 must derive from T.
-        template <typename T2, typename Base>
-        concept DerivedFrom = std::is_base_of_v<Base, T2>;
+        // T2* can be implicitly converted to T* if it:
+        // - Is public unambiguous base class
+        // - Is the same type
+        // - Has added cv-qualifiers
+        template <typename T2, typename T>
+        concept PtrConvertibleTo = std::convertible_to<T2*, T*>;
 
         // Gates operator-> / operator* so that Ref<void> / Scope<void> remain usable.
         template <typename T>
@@ -87,12 +87,6 @@ namespace ilm
         // TODO(Adam): Add support for arrays!
         template <typename T>
         concept NonArray = !std::is_array_v<T>;
-
-        // Base is T2 with const added. Only for non-class types such as int, because std::is_base_of is
-        // always false for those so detail::DerivedFrom cannot express it (class types are covered by detail::DerivedFrom).
-        // Usage: template<detail::AddsConst<T> T2> means T must be const T2
-        template <typename T2, typename Base>
-        concept AddsConst = !std::is_class_v<T2> && !std::is_const_v<T2> && std::same_as<std::add_const_t<T2>, Base>;
 
         // T2 is the same type as T (ignoring cv) or T has a virtual destructor, so deleting a T2 through a T* is well-defined.
         // This is meant to guard against UB during delete.
@@ -117,7 +111,7 @@ namespace ilm
 
         // UnsafeRef<T> is an instantiation of UnsafeRef which is RefLike.
         // template <typename T>
-        // constexpr inline bool IsRefLike<UnsafeRef<T>> = true;
+        // constexpr bool IsRefLike<UnsafeRef<T>> = true;
 
         // T is wrapped into an instantiation of Ref, WeakRef or UnsafeRef.
         template <typename T>
@@ -368,7 +362,7 @@ namespace ilm
         constexpr DefaultDelete() noexcept = default;
 
         // DefaultDelete<Derived> converts to DefaultDelete<Base>, but only if that is safe.
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr DefaultDelete(const DefaultDelete<T2>&) noexcept
         {
             static_assert(detail::IsSafeToDeleteAs<T, T2>, "Deleting a derived type through a base requires a virtual destructor!");
@@ -396,21 +390,21 @@ namespace ilm
         {
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr explicit Scope(T2* ptr) noexcept
             : m_Ptr(ptr)
         {
             AssertSafeDelete<T2>();
         }
 
-        template <detail::DerivedFrom<T> T2, typename D2>
+        template <detail::PtrConvertibleTo<T> T2, typename D2>
             requires std::is_constructible_v<D, D2&&>
         constexpr Scope(Scope<T2, D2>&& scope) noexcept
             : m_Ptr(scope.Release()), m_Deleter(std::move(scope.m_Deleter))
         {
         }
 
-        template <detail::DerivedFrom<T> T2, typename D2>
+        template <detail::PtrConvertibleTo<T> T2, typename D2>
             requires std::is_assignable_v<D&, D2&&>
         constexpr Scope& operator=(Scope<T2, D2>&& scope) noexcept
         {
@@ -464,7 +458,7 @@ namespace ilm
                 m_Deleter(old);
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr void Reset(T2* newPtr) noexcept
         {
             AssertSafeDelete<T2>();
@@ -538,13 +532,13 @@ namespace ilm
     public:
         constexpr explicit Ref(T* ptr) { this->ConstructFromRaw(ptr); }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr explicit Ref(T2* ptr)
         {
             this->ConstructFromRaw(ptr);
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr explicit Ref(const WeakRef<T2>& weak) noexcept
         {
             this->ConstructFromWeak(weak);
@@ -564,13 +558,7 @@ namespace ilm
             this->MoveAliasConstructFrom(newPtr, std::move(owner));
         }
 
-        template <detail::DerivedFrom<T> T2>
-        constexpr Ref(const Ref<T2>& ref) noexcept
-        {
-            this->CopyConstructFrom(ref);
-        }
-
-        template <detail::AddsConst<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr Ref(const Ref<T2>& ref) noexcept
         {
             this->CopyConstructFrom(ref);
@@ -584,21 +572,14 @@ namespace ilm
             return *this;
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr Ref& operator=(const Ref<T2>& other) noexcept
         {
             Ref(other).Swap(*this);
             return *this;
         }
 
-        template <detail::AddsConst<T> T2>
-        constexpr Ref& operator=(const Ref<T2>& other) noexcept
-        {
-            Ref(other).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr Ref(Ref<T2>&& ref) noexcept
         {
             this->MoveConstructFrom(std::move(ref));
@@ -612,7 +593,7 @@ namespace ilm
             return *this;
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr Ref& operator=(Ref<T2>&& other) noexcept
         {
             Ref(std::move(other)).Swap(*this);
@@ -641,7 +622,7 @@ namespace ilm
 
         constexpr void Reset(T* newPtr) { Ref(newPtr).Swap(*this); }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr void Reset(T2* newPtr)
         {
             Reset(static_cast<T*>(newPtr));
@@ -828,7 +809,7 @@ namespace ilm
     public:
         constexpr WeakRef(const Ref<T>& ref) noexcept { this->WeaklyConstructFrom(ref); }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr WeakRef(const Ref<T2>& ref) noexcept
         {
             this->WeaklyConstructFrom(ref);
@@ -840,20 +821,14 @@ namespace ilm
             return *this;
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr WeakRef& operator=(const Ref<T2>& other) noexcept
         {
             WeakRef(other).Swap(*this);
             return *this;
         }
 
-        template <detail::DerivedFrom<T> T2>
-        constexpr WeakRef(const WeakRef<T2>& weakRef) noexcept
-        {
-            this->WeaklyConstructFrom(weakRef);
-        }
-
-        template <detail::AddsConst<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr WeakRef(const WeakRef<T2>& weakRef) noexcept
         {
             this->WeaklyConstructFrom(weakRef);
@@ -867,21 +842,14 @@ namespace ilm
             return *this;
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr WeakRef& operator=(const WeakRef<T2>& other) noexcept
         {
             WeakRef(other).Swap(*this);
             return *this;
         }
 
-        template <detail::AddsConst<T> T2>
-        constexpr WeakRef& operator=(const WeakRef<T2>& other) noexcept
-        {
-            WeakRef(other).Swap(*this);
-            return *this;
-        }
-
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr WeakRef(WeakRef<T2>&& weakRef) noexcept
         {
             this->MoveConstructFrom(std::move(weakRef));
@@ -895,7 +863,7 @@ namespace ilm
             return *this;
         }
 
-        template <detail::DerivedFrom<T> T2>
+        template <detail::PtrConvertibleTo<T> T2>
         constexpr WeakRef& operator=(WeakRef<T2>&& other) noexcept
         {
             WeakRef(std::move(other)).Swap(*this);

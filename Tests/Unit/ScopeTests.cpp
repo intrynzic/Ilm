@@ -31,7 +31,7 @@ TEST(Scope, ExactlyOnceDestruction)
 
 TEST(Scope, MoveAndDerivedToBasePreserveDeleter)
 {
-    test::Base::destructions = 0;
+    test::Base::destructions    = 0;
     test::Derived::destructions = 0;
     {
         ilm::Scope<test::Derived> d(new test::Derived);
@@ -56,22 +56,32 @@ TEST(Scope, MultipleInheritanceAndDerivedResetUseOriginalAllocationPointer)
 TEST(Scope, AssignmentResetSwapReleaseAndNull)
 {
     test::Lifetime::Reset();
-    auto a = ilm::CreateScope<test::Lifetime>();
-    auto b = ilm::CreateScope<test::Lifetime>();
+    auto a   = ilm::CreateScope<test::Lifetime>();
+    auto b   = ilm::CreateScope<test::Lifetime>();
     auto* ar = a.Raw();
     auto* br = b.Raw();
-    a.Swap(b); EXPECT_EQ(a.Raw(), br); EXPECT_EQ(b.Raw(), ar);
-    a.Reset(); EXPECT_EQ(test::Lifetime::destructions, 1);
-    auto* released = b.Release(); EXPECT_EQ(b.Raw(), nullptr); EXPECT_EQ(test::Lifetime::destructions, 1); delete released;
-    EXPECT_EQ(test::Lifetime::destructions, 2); a = nullptr; EXPECT_FALSE(a);
+    a.Swap(b);
+    EXPECT_EQ(a.Raw(), br);
+    EXPECT_EQ(b.Raw(), ar);
+    a.Reset();
+    EXPECT_EQ(test::Lifetime::destructions, 1);
+    auto* released = b.Release();
+    EXPECT_EQ(b.Raw(), nullptr);
+    EXPECT_EQ(test::Lifetime::destructions, 1);
+    delete released;
+    EXPECT_EQ(test::Lifetime::destructions, 2);
+    a = nullptr;
+    EXPECT_FALSE(a);
 }
 
 TEST(Scope, AlignmentForwardingAndBasePointerHelper)
 {
     auto aligned = ilm::CreateScope<test::OverAligned>();
     EXPECT_EQ(reinterpret_cast<std::uintptr_t>(aligned.Raw()) % alignof(test::OverAligned), 0U);
-    auto value = ilm::CreateScope<test::NoDefault>(19); EXPECT_EQ(value->value, 19);
-    ilm::Scope<const int> constValue(new const int(27)); EXPECT_EQ(*constValue, 27);
+    auto value = ilm::CreateScope<test::NoDefault>(19);
+    EXPECT_EQ(value->value, 19);
+    ilm::Scope<const int> constValue(new const int(27));
+    EXPECT_EQ(*constValue, 27);
     auto derived = ilm::CreateScope<test::Derived>();
     EXPECT_EQ(ilm::GetScopeBaseTypePtr<test::Base>(derived), static_cast<test::Base*>(derived.Raw()));
 }

@@ -718,6 +718,8 @@ namespace ilm
         UnsafeRef& operator=(const UnsafeRef&) = delete;
         UnsafeRef(UnsafeRef&&)                 = delete;
         UnsafeRef& operator=(UnsafeRef&&)      = delete;
+        UnsafeRef(std::nullptr_t)              = delete;
+        UnsafeRef& operator=(std::nullptr_t)   = delete;
 
         UnsafeRef& operator=(const Ref<T>&) = delete;
         UnsafeRef& operator=(Ref<T>&&)      = delete;

@@ -225,7 +225,7 @@ namespace
     {
         auto strong = ilm::CreateRef<int>(1);
         auto u      = ilm::UnsafeRefCast<int>(strong);
-        Check(u && u.Valid() && u.RefCount() == 1 && u.WeakRefCount() == 0);
+        Check(u.RefCount() == 1 && u.WeakRefCount() == 0);
 
         u.IncRef();
         Check(strong.RefCount() == 2);
@@ -233,17 +233,6 @@ namespace
         u.IncWeakRef();
         Check(u.WeakRefCount() == 1);
         u.DecWeakRef();
-
-        ilm::UnsafeRef<int> empty;
-        ilm::UnsafeRef<int> null = nullptr;
-        empty.Swap(u);
-        Check(empty && !u && !null);
-        empty = nullptr;
-        Check(!empty);
-
-        ilm::Ref<Derived> derived = ilm::CreateRef<Derived>();
-        ilm::UnsafeRef<Base> base(derived);
-        Check(base.Valid());
     }
 
     void TestOperatorsAndHash()

@@ -942,24 +942,17 @@ namespace ilm
     };
 
     // Stream << Scope<T, D>
-    ILM_EXPORT template <typename _Elem, typename _Traits, typename T, typename D>
-    std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const Scope<T, D>& ptr)
+    ILM_EXPORT template <typename CharT, typename Traits, typename T, typename D>
+    std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& ostream, const Scope<T, D>& ptr)
     {
-        return ostream << ptr.Raw();
+        return ostream << static_cast<const void*>(ptr.Raw());
     }
 
-    // Stream << Ref<T>
-    ILM_EXPORT template <typename _Elem, typename _Traits, typename T>
-    std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const Ref<T>& ptr)
+    // Stream << Ref/WeakRef
+    ILM_EXPORT template <typename CharT, typename Traits, detail::RefLike PtrT>
+    std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& ostream, const PtrT& ptr)
     {
-        return ostream << ptr.Raw();
-    }
-
-    // Stream << WeakRef<T>
-    ILM_EXPORT template <typename _Elem, typename _Traits, typename T>
-    std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const WeakRef<T>& ptr)
-    {
-        return ostream << ptr.Raw();
+        return ostream << static_cast<const void*>(ptr.Raw());
     }
 
     // Ref/WeakRef <-> Ref/WeakRef

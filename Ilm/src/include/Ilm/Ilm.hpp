@@ -526,8 +526,8 @@ namespace ilm
         return Scope<T>(new T(std::forward<Args>(args)...));
     }
 
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Wanted* GetScopeBaseTypePtr(const Scope<T>& scope) noexcept
+    ILM_EXPORT template <typename Wanted, typename T, typename D>
+    [[nodiscard]] Wanted* GetScopeBaseTypePtr(const Scope<T, D>& scope) noexcept
     {
         return static_cast<Wanted*>(scope.Raw());
     }
@@ -940,8 +940,8 @@ namespace ilm
     };
 
     // Stream << Scope<T, D>
-    ILM_EXPORT template <typename _Elem, typename _Traits, typename T>
-    std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const Scope<T>& ptr)
+    ILM_EXPORT template <typename _Elem, typename _Traits, typename T, typename D>
+    std::basic_ostream<_Elem, _Traits>& operator<<(std::basic_ostream<_Elem, _Traits>& ostream, const Scope<T, D>& ptr)
     {
         return ostream << ptr.Raw();
     }
@@ -1006,10 +1006,10 @@ namespace ilm
 // std::hash specializations
 namespace std
 {
-    template <typename T>
-    struct hash<::ilm::Scope<T>>
+    template <typename T, typename D>
+    struct hash<::ilm::Scope<T, D>>
     {
-        size_t operator()(const ::ilm::Scope<T>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
+        size_t operator()(const ::ilm::Scope<T, D>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
     };
 
     template <typename T>

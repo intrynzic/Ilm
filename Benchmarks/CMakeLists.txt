@@ -1,6 +1,9 @@
 find_package(Threads REQUIRED)
 
-ilm_add_program(Benchmark_Ref_shared_ptr Benchmark_Ref_shared_ptr/main.cpp)
+ilm_add_program(
+    Benchmark_Ref_shared_ptr
+    Benchmark_Ref_shared_ptr/main.cpp
+)
 target_link_libraries(
     Benchmark_Ref_shared_ptr
     PRIVATE

@@ -9,10 +9,24 @@ resolution-markers = [
 
 [manifest.dependency-groups]
 dev = [
+    { name = "cmakefmt", specifier = ">=2.4.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.5.5" },
     { name = "pandas", specifier = ">=3.1.2" },
     { name = "ruff", specifier = ">=0.17.8" },
+]
+
+[[package]]
+name = "cmakefmt"
+version = "2.4.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/0b/b6/976c69c128a96cc92076bd27008fba22150b4ed96afba44e52e57ff63010/cmakefmt-2.4.0.tar.gz", hash = "sha256:60a0ab3d603fbb30819b4153ed9d7ce5ada7ae0827d7d5365bc92e19f03eceb1", size = 193701, upload-time = "2026-10-29T16:37:28.369Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/e2/e1/930beda12cc82daa1ebd910741ce8a19ad891a7a3a91e5806c3e1a429192/cmakefmt-2.4.0-py3-none-macosx_10_12_x86_64.whl", hash = "sha256:f98314b71d125f4fa0d85fb2d94ab66b0b1aa017cc6410f0c6a5ba42995f584c", size = 3079643, upload-time = "2026-10-29T16:37:17.651Z" },
+    { url = "https://files.pythonhosted.org/packages/9f/17/a77ac0af093327c259354718f44b0a102703065d56bcc4b5df7cdc74bf7c/cmakefmt-2.4.0-py3-none-macosx_11_0_arm64.whl", hash = "sha256:97890d91331a1b58aecd403eddc376e900ff77795f1f8c0588f48c9772e62284", size = 2878819, upload-time = "2026-10-29T16:37:19.766Z" },
+    { url = "https://files.pythonhosted.org/packages/b2/91/1ab6037eb347617343ccf0269427260ac464d879cf5a276bdd5fb0b7bb32/cmakefmt-2.4.0-py3-none-manylinux_2_28_aarch64.whl", hash = "sha256:d0c09f2affdb108c77945216ebb7c4bc2b4de42a5f25d120cac714637901c8c1", size = 2993392, upload-time = "2026-10-29T16:37:21.857Z" },
+    { url = "https://files.pythonhosted.org/packages/c7/e9/2c51d61505be7c2ad761a22360a68ce943edc0afffc7eda3372c364e5e50/cmakefmt-2.4.0-py3-none-manylinux_2_28_x86_64.whl", hash = "sha256:915f3ca35a6e495a71b9a03da0782491cda9832796ef59988067ee23efae0585", size = 3237639, upload-time = "2026-10-29T16:37:23.791Z" },
+    { url = "https://files.pythonhosted.org/packages/83/42/f448a9d68b4b2bf7dc2e849c927d91cbbe5cdb20f91b498cc4573552d9b2/cmakefmt-2.4.0-py3-none-win_amd64.whl", hash = "sha256:4508017024b24bc67639fa6fac5628866bcc246ac8a67cb89602ccb7df6f9c5f", size = 3346982, upload-time = "2026-10-29T16:37:26.252Z" },
 ]
 
 [[package]]

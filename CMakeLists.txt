@@ -2,12 +2,7 @@ cmake_minimum_required(VERSION 3.28...4.5)
 
 set_property(GLOBAL PROPERTY USE_FOLDERS ON)
 
-set(
-    CMAKE_CONFIGURATION_TYPES
-    "Debug;Release"
-    CACHE STRING "Available build configurations"
-    FORCE
-)
+set(CMAKE_CONFIGURATION_TYPES "Debug;Release" CACHE STRING "Available build configurations" FORCE)
 
 project(
     Ilm
@@ -20,11 +15,11 @@ project(
 
 # Developer targets, default ON only when Ilm is being built.
 # Consumers call add_subdirectory()/FetchContent to get just the library.
-option(ILM_BUILD_EXAMPLES   "Build the examples"      ${PROJECT_IS_TOP_LEVEL})
-option(ILM_BUILD_TESTS      "Build the test programs" ${PROJECT_IS_TOP_LEVEL})
-option(ILM_BUILD_BENCHMARKS "Build the benchmarks"    ${PROJECT_IS_TOP_LEVEL})
-option(ILM_INSTALL          "Generate install rules"  ${PROJECT_IS_TOP_LEVEL})
-option(ILM_ENABLE_MODULE    "Build the 'ilm' C++ module (CMake 4.5+)" OFF)
+option(ILM_BUILD_EXAMPLES "Build the examples" ${PROJECT_IS_TOP_LEVEL})
+option(ILM_BUILD_TESTS "Build the test programs" ${PROJECT_IS_TOP_LEVEL})
+option(ILM_BUILD_BENCHMARKS "Build the benchmarks" ${PROJECT_IS_TOP_LEVEL})
+option(ILM_INSTALL "Generate install rules" ${PROJECT_IS_TOP_LEVEL})
+option(ILM_ENABLE_MODULE "Build the 'ilm' C++ module (CMake 4.5+)" OFF)
 
 # Core library source
 add_subdirectory(Ilm)

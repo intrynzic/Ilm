@@ -199,7 +199,9 @@ namespace ilm
         {
         protected:
             constexpr RefBase(std::nullptr_t) noexcept
-                : m_Ptr(nullptr), m_RefCount(nullptr) { };
+                : m_Ptr(nullptr), m_RefCount(nullptr)
+            {
+            }
 
             constexpr RefBase()  = default;
             constexpr ~RefBase() = default;
@@ -414,7 +416,9 @@ namespace ilm
         }
 
         constexpr Scope(Scope&& scope) noexcept
-            : m_Ptr(scope.Release()), m_Deleter(std::move(scope.m_Deleter)) { };
+            : m_Ptr(scope.Release()), m_Deleter(std::move(scope.m_Deleter))
+        {
+        }
 
         constexpr Scope& operator=(Scope&& scope) noexcept
         {

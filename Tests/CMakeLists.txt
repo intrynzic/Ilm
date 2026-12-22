@@ -1,12 +1,12 @@
 # GoogleTest
 include(FetchContent)
 
-FetchContent_Declare(
+fetchcontent_declare(
     googletest
     SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Vendor/googletest"
 )
 set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-FetchContent_MakeAvailable(googletest)
+fetchcontent_makeavailable(googletest)
 set_target_properties(
     gtest
     gtest_main
@@ -100,9 +100,12 @@ if(ILM_ENABLE_COMPILE_FAIL_TESTS AND NOT MSVC)
     # Python runner
     add_test(
         NAME Ilm.CompileFailTests
-        COMMAND "${CMAKE_COMMAND}" -E env
+        COMMAND
+            "${CMAKE_COMMAND}"
+            -E
+            env
             "CXX=${CMAKE_CXX_COMPILER}"
-            "ILM_CXX_STANDARD=c++23"    # Required by the python runner
+            "ILM_CXX_STANDARD=c++23" # Required by the python runner
             "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/compile_fail_tests.py"
     )
@@ -110,7 +113,10 @@ endif()
 
 # Build module test
 if(ILM_ENABLE_BUILD_MODULE_TEST)
-    ilm_add_program(IlmBuildModuleTest BuildModule/main.cpp)
+    ilm_add_program(
+        IlmBuildModuleTest
+        BuildModule/main.cpp
+    )
     target_include_directories(
         IlmBuildModuleTest
         PRIVATE

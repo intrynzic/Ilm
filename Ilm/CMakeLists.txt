@@ -10,7 +10,7 @@ target_compile_features(
 target_sources(
     ilm
     INTERFACE
-        FILE_SET HEADERS
+    FILE_SET HEADERS
         BASE_DIRS src/include
         FILES src/include/Ilm/Ilm.hpp
 )
@@ -37,7 +37,7 @@ if(ILM_ENABLE_MODULE)
     target_sources(
         IlmModule
         PUBLIC
-            FILE_SET CXX_MODULES
+        FILE_SET CXX_MODULES
             BASE_DIRS src/include
             FILES src/include/Ilm.cppm
     )

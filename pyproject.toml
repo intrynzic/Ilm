@@ -3,6 +3,7 @@ package = false
 
 [dependency-groups]
 dev = [
+    "cmakefmt>=2.4.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
@@ -86,4 +87,3 @@ docstring-code-format = true
 
 # Set the line length limit used when formatting code snippets in docstrings.
 docstring-code-line-length = "dynamic"
-

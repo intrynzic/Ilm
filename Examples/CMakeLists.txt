@@ -1,9 +1,13 @@
 foreach(example Ref Scope WeakRef)
-    ilm_add_program(Example-${example} Example-${example}/main.cpp)
+    ilm_add_program(
+        Example-${example}
+        Example-${example}/main.cpp
+    )
     set_target_properties(
         Example-${example}
         PROPERTIES
-            FOLDER "Examples"
+            FOLDER
+            "Examples"
     )
 
     # NOTE(Adam): Excluded these from main tests since they call

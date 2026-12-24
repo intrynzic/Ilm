@@ -23,7 +23,7 @@
 
 // The ILM_NO_UNIQUE_ADDRESS attribute allows a member variable's address space be
 // overwritten by the compiler if it wasn't initialized during class instantiation.
-// This is used by Scope & ControlBlock to remove the deleter member from its memory layout
+// This is used by Scope & PtrControlBlock to remove the deleter member from its memory layout
 // when its use is not required. Essentially, ths serves as a cleaner,
 // composition-based replacement for the Empty Base Class Optimization used
 // by std::unique_ptr for its deleters.
@@ -118,7 +118,8 @@ namespace ilm
         template <typename T>
         concept RefLike = IsRefLike<T>;
 
-        // Base class for the control block used by RefLike pointers
+        // Base class for the control block used by RefLike pointers.
+        // All strong owners collectively hold one weak count, so only one thread can delete the block.
         // TODO(Adam): Create an intrusive version of this too, and profile this one against intrusive.
         // TODO(Adam): Can we pass the DestroyObject function as a template param?
         class ControlBlockBase
@@ -178,28 +179,63 @@ namespace ilm
             std::atomic_uint m_Weaks   = 1;
         };
 
-        // Control block: the reference counts, plus the deleter.
-        // All strong owners collectively hold one weak count, so only one thread can delete the block.
-        template <typename T, typename D /* = DefaultDelete<T>*/>
-        class ControlBlock final : public ControlBlockBase
+        // This control block manages a separately allocated object and its deleter.
+        // Used by ilm::Ref(T*), and typically incurs two allocations to construct.
+        template <typename T, typename D /* = DefaultDelete<T> */>
+        class PtrControlBlock final : public ControlBlockBase
         {
         public:
-            constexpr ControlBlock(T* ptr, D deleter) noexcept
+            constexpr PtrControlBlock(T* ptr, D deleter) noexcept
                 : m_Ptr(ptr), m_Deleter(std::move(deleter))
             {
             }
-
-            ControlBlock(const ControlBlock&)            = delete;
-            ControlBlock& operator=(const ControlBlock&) = delete;
-
-            ControlBlock(ControlBlock&&)            = delete;
-            ControlBlock& operator=(ControlBlock&&) = delete;
 
             virtual constexpr void DestroyObject() noexcept override { m_Deleter(m_Ptr); }
 
         private:
             T* m_Ptr;
             ILM_NO_UNIQUE_ADDRESS D m_Deleter{};
+        };
+
+        // This control block owns the managed object.
+        // Used by ilm::CreateRef() and incurs one allocation to construct.
+        template <typename T>
+        class StorageControlBlock final : public ControlBlockBase
+        {
+        public:
+            template <typename... Args>
+            constexpr explicit StorageControlBlock(Args&&... args)
+            {
+                std::construct_at(std::addressof(m_Storage.Value), std::forward<Args>(args)...);
+            }
+
+            virtual constexpr void DestroyObject() noexcept override
+            {
+                std::destroy_at(std::addressof(m_Storage.Value));
+            }
+
+            constexpr T* GetPtr() noexcept { return std::addressof(m_Storage.Value); }
+
+        private:
+            union Storage
+            {
+                constexpr Storage() noexcept
+                    : Empty{}
+                {
+                }
+
+                // DestroyObject cleans up Value
+                constexpr ~Storage() { }
+
+                std::remove_cv_t<T> Value;
+                char Empty;
+            } m_Storage;
+        };
+
+        // Type flag to indicate that we're using the StorageControlBlock scheme with In-place construction inside of a
+        // variadic function.
+        struct InPlaceConstructorTag
+        {
         };
 
         // Base class for Ref, UnsafeRef and WeakRef
@@ -209,7 +245,7 @@ namespace ilm
         {
         protected:
             constexpr RefBase(std::nullptr_t) noexcept
-                : m_Ptr(nullptr), m_RefCount(nullptr)
+                : m_Ptr(nullptr), m_Block(nullptr)
             {
             }
 
@@ -226,49 +262,57 @@ namespace ilm
             constexpr void SwapImpl(RefBase& other) noexcept
             {
                 std::swap(m_Ptr, other.m_Ptr);
-                std::swap(m_RefCount, other.m_RefCount);
+                std::swap(m_Block, other.m_Block);
             }
 
-            constexpr uint32_t RefCountImpl() const noexcept { return m_RefCount ? m_RefCount->GetStrongs() : 0; }
+            constexpr uint32_t RefCountImpl() const noexcept { return m_Block ? m_Block->GetStrongs() : 0; }
 
-            constexpr uint32_t WeakRefCountImpl() const noexcept { return m_RefCount ? m_RefCount->GetWeaks() : 0; }
+            constexpr uint32_t WeakRefCountImpl() const noexcept { return m_Block ? m_Block->GetWeaks() : 0; }
 
             constexpr void IncRefImpl() noexcept
             {
-                if (m_RefCount)
-                    m_RefCount->IncRef();
+                if (m_Block)
+                    m_Block->IncRef();
             }
 
             constexpr void DecRefImpl() noexcept
             {
-                if (m_RefCount)
-                    m_RefCount->DecRef();
+                if (m_Block)
+                    m_Block->DecRef();
             }
 
             constexpr void IncWeakRefImpl() noexcept
             {
-                if (m_RefCount)
-                    m_RefCount->IncWeakRef();
+                if (m_Block)
+                    m_Block->IncWeakRef();
             }
 
             constexpr void DecWeakRefImpl() noexcept
             {
-                if (m_RefCount)
-                    m_RefCount->DecWeakRef();
+                if (m_Block)
+                    m_Block->DecWeakRef();
+            }
+
+            template <typename... Args>
+            constexpr void ConstructInPlace(Args&&... args)
+            {
+                auto* block = new StorageControlBlock<T>(std::forward<Args>(args)...);
+                m_Ptr       = block->GetPtr();
+                m_Block     = block;
             }
 
             template <typename T2, typename D>
             constexpr void ConstructFromRaw(T2* ptr, D deleter)
             {
-                m_Ptr      = static_cast<T*>(ptr);
-                m_RefCount = nullptr;
+                m_Ptr   = static_cast<T*>(ptr);
+                m_Block = nullptr;
 
                 if (!ptr)
                     return;
 
                 try
                 {
-                    m_RefCount = new ControlBlock<T2, D>(ptr, std::move(deleter));
+                    m_Block = new PtrControlBlock<T2, D>(ptr, std::move(deleter));
                 }
                 catch (...)
                 {
@@ -287,39 +331,39 @@ namespace ilm
             template <typename T2, typename T3>
             constexpr void AliasConstructFrom(T2* ptr, const Ref<T3>& ref) noexcept
             {
-                m_Ptr      = static_cast<T*>(ptr);
-                m_RefCount = ref.m_RefCount;
+                m_Ptr   = static_cast<T*>(ptr);
+                m_Block = ref.m_Block;
 
                 // Guard against incrementing if we alias-constructed from an empty ref
-                if (m_RefCount)
+                if (m_Block)
                     IncRefImpl();
             }
 
             template <typename T2, typename T3>
             constexpr void MoveAliasConstructFrom(T2* ptr, Ref<T3>&& ref) noexcept
             {
-                m_Ptr      = static_cast<T*>(ptr);
-                m_RefCount = ref.m_RefCount;
+                m_Ptr   = static_cast<T*>(ptr);
+                m_Block = ref.m_Block;
 
-                ref.m_Ptr      = nullptr;
-                ref.m_RefCount = nullptr;
+                ref.m_Ptr   = nullptr;
+                ref.m_Block = nullptr;
             }
 
             template <typename T2>
             constexpr void MoveConstructFrom(RefBase<T2>&& ptr) noexcept
             {
-                m_Ptr      = static_cast<T*>(ptr.m_Ptr);
-                m_RefCount = ptr.m_RefCount;
+                m_Ptr   = static_cast<T*>(ptr.m_Ptr);
+                m_Block = ptr.m_Block;
 
-                ptr.m_Ptr      = nullptr;
-                ptr.m_RefCount = nullptr;
+                ptr.m_Ptr   = nullptr;
+                ptr.m_Block = nullptr;
             }
 
             template <typename T2>
             constexpr void CopyConstructFrom(const Ref<T2>& ref) noexcept
             {
-                m_Ptr      = static_cast<T*>(ref.m_Ptr);
-                m_RefCount = ref.m_RefCount;
+                m_Ptr   = static_cast<T*>(ref.m_Ptr);
+                m_Block = ref.m_Block;
 
                 IncRefImpl();
             }
@@ -327,8 +371,8 @@ namespace ilm
             template <typename T2>
             constexpr void WeaklyConstructFrom(const RefBase<T2>& ptr) noexcept
             {
-                m_Ptr      = static_cast<T*>(ptr.m_Ptr);
-                m_RefCount = ptr.m_RefCount;
+                m_Ptr   = static_cast<T*>(ptr.m_Ptr);
+                m_Block = ptr.m_Block;
 
                 IncWeakRefImpl();
             }
@@ -337,27 +381,27 @@ namespace ilm
             constexpr void ConstructFromWeak(const WeakRef<T2>& weak) noexcept
             {
                 // We cannot create a strong reference to the resource if it was already deleted
-                if (!weak.m_RefCount || !weak.m_RefCount->TryIncRef())
+                if (!weak.m_Block || !weak.m_Block->TryIncRef())
                 {
-                    m_Ptr      = nullptr;
-                    m_RefCount = nullptr;
+                    m_Ptr   = nullptr;
+                    m_Block = nullptr;
                     return;
                 }
 
-                m_Ptr      = static_cast<T*>(weak.m_Ptr);
-                m_RefCount = weak.m_RefCount;
+                m_Ptr   = static_cast<T*>(weak.m_Ptr);
+                m_Block = weak.m_Block;
             }
 
             template <typename T2>
             constexpr void UnsafelyConstructFrom(const RefBase<T2>& ptr) noexcept
             {
-                m_Ptr      = static_cast<T*>(ptr.m_Ptr);
-                m_RefCount = ptr.m_RefCount;
+                m_Ptr   = static_cast<T*>(ptr.m_Ptr);
+                m_Block = ptr.m_Block;
             }
 
         private:
-            T* m_Ptr                     = nullptr;
-            ControlBlockBase* m_RefCount = nullptr;
+            T* m_Ptr                  = nullptr;
+            ControlBlockBase* m_Block = nullptr;
 
         private:
             template <typename T2>
@@ -535,7 +579,7 @@ namespace ilm
 
     ILM_EXPORT template <detail::NonArray T, typename... Args>
     [[nodiscard("Discarding a Scope leaks the resource!")]]
-    Scope<T> CreateScope(Args&&... args)
+    constexpr Scope<T> CreateScope(Args&&... args)
     {
         return Scope<T>(new T(std::forward<Args>(args)...));
     }
@@ -673,15 +717,24 @@ namespace ilm
         }
 
     private:
+        template <typename... Args>
+        constexpr explicit Ref(detail::InPlaceConstructorTag, Args&&... args)
+        {
+            this->ConstructInPlace(std::forward<Args>(args)...);
+        }
+
         template <typename T2>
         friend class Ref;
+
+        template <detail::NonArray T2, typename... Args>
+        friend constexpr Ref<T2> CreateRef(Args&&...);
     };
 
     ILM_EXPORT template <detail::NonArray T, typename... Args>
     [[nodiscard("Discarding a Ref leaks the resource!")]]
-    Ref<T> CreateRef(Args&&... args)
+    constexpr Ref<T> CreateRef(Args&&... args)
     {
-        return Ref<T>(new T(std::forward<Args>(args)...));
+        return Ref<T>(detail::InPlaceConstructorTag{}, std::forward<Args>(args)...);
     }
 
     ILM_EXPORT template <typename Wanted, typename T>

@@ -6,6 +6,8 @@
 
 namespace
 {
+    using ilm::CreateRef;
+    using ilm::CreateScope;
     using ilm::Ref;
     using ilm::Scope;
     using ilm::WeakRef;
@@ -111,4 +113,8 @@ namespace
             return a.Expired() && b.Expired() && !static_cast<bool>(a) && !a.Lock();
         }()
     );
+
+    // Create functions & RAII
+    static_assert(!noexcept(CreateScope<int>(1)));
+    static_assert(!noexcept(CreateRef<int>(1)));
 }  // namespace

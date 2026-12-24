@@ -2,9 +2,27 @@ name: Tests
 
 on:
   push:
-    branches: [master]
+    paths-ignore:
+      - '**.md'
+      - '.clang-format'
+      - '.clang-tidy'
+      - '.cmakefmt.yml'
+      - '.cmakefmtignore'
+      - '.editorconfig'
+      - '.gitattributes'
+      - '.gitignore'
+      - 'LICENSE'
   pull_request:
-    branches: [master]
+      paths-ignore:
+      - '**.md'
+      - '.clang-format'
+      - '.clang-tidy'
+      - '.cmakefmt.yml'
+      - '.cmakefmtignore'
+      - '.editorconfig'
+      - '.gitattributes'
+      - '.gitignore'
+      - 'LICENSE'
 
 permissions:
   contents: read

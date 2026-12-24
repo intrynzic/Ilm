@@ -82,10 +82,13 @@ jobs:
         run: ctest --preset ${{ matrix.compiler }}-${{ matrix.config }} --output-on-failure --verbose
 
   sanitizer-tests:
-    name: Sanitizer Tests / ubuntu-latest (clang, Debug, x64, ASan, UBSan)
+    name: Sanitizer Tests / ubuntu-latest (${{ matrix.preset }}, ${{ matrix.config }}, x64)
     runs-on: ubuntu-latest
-    env:
-        config: Debug
+    strategy:
+      fail-fast: false
+      matrix:
+        preset: [clang-asan-ubsan, clang-tsan]
+        config: [Debug, Release]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -100,17 +103,14 @@ jobs:
           chmod +x /tmp/llvm.sh
           sudo /tmp/llvm.sh 21
 
-      - name: Verify compiler
-        run: clang++-21 --version
-
       - name: Configure
-        run: cmake --preset clang -DILM_ENABLE_SANITIZERS=ON
+        run: cmake --preset ${{ matrix.preset }}
 
       - name: Build
-        run: cmake --build --preset clang-${{ env.config }} --parallel
+        run: cmake --build --preset ${{ matrix.preset }} --config ${{ matrix.config }} --parallel
 
       - name: Test
-        run: ctest --preset clang-${{ env.config }} --output-on-failure --verbose
+        run: ctest --preset ${{ matrix.preset }} -C ${{ matrix.config }} --output-on-failure --verbose
 
   build-module-test:
     name: Build Module Test / ${{ matrix.os }} (${{ matrix.compiler }}, Debug, x64)
@@ -168,4 +168,4 @@ jobs:
           run: cmake --build --preset ${{ matrix.compiler }}-${{ env.config }} --target IlmBuildModuleTest
 
         - name: Test module
-          run: ctest --preset ${{ matrix.compiler }}-${{ env.config }} -R "^Ilm.BuildModuleTest" --output-on-failure --verbose
+          run: ctest --preset ${{ matrix.compiler }}-${{ env.config }} -R "^Ilm\\.BuildModuleTest^" --output-on-failure --verbose

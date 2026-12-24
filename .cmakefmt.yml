@@ -18,8 +18,11 @@ format:
   - target_compile_features
   - target_sources
   - set_target_properties
+  - set_property
   - install
   - add_test
+  - add_compile_options
+  - add_link_options
   - write_basic_package_version_file
   - fetchcontent_declare
   - ilm_add_program

@@ -15,14 +15,20 @@ cmake --build --preset msvc-Debug --parallel
 ctest --preset msvc-Debug
 ```
 
-For AddressSanitizer and UndefinedBehaviorSanitizer:
+### Sanitizers
+
+| Preset | Sanitizers |
+| --- | --- |
+| `clang-asan-ubsan` | AddressSanitizer (with LeakSanitizer on Linux), UndefinedBehaviorSanitizer |
+| `clang-tsan` | ThreadSanitizer |
 
 ```sh
-# ASan and UBSan aren't available on msvc
-cmake --preset clang-cl -DILM_ENABLE_SANITIZERS=ON
-cmake --build --preset clang-cl-Debug --parallel
-ctest --preset clang-cl-Debug
+cmake --preset clang-asan-ubsan
+cmake --build --preset clang-asan-ubsan --config Debug --parallel
+ctest --preset clang-asan-ubsan -C Debug
 ```
+
+> **Note**: MemorySanitizer is not covered: it needs an instrumented standard library.
 
 ---
 

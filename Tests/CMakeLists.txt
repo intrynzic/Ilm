@@ -1,6 +1,8 @@
+# Must come before GoogleTest so that it is instrumented too
+include("${PROJECT_SOURCE_DIR}/CMake/IlmSanitizers.cmake")
+
 # GoogleTest
 include(FetchContent)
-
 fetchcontent_declare(
     googletest
     SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../Vendor/googletest"
@@ -17,7 +19,6 @@ set_target_properties(
 )
 
 # Options
-option(ILM_ENABLE_SANITIZERS "Enable AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
 option(ILM_ENABLE_COMPILE_FAIL_TESTS "Run negative compilation tests" ON)
 option(ILM_ENABLE_BUILD_MODULE_TEST "Run the C++23 module build test" ${ILM_ENABLE_MODULE})
 
@@ -64,27 +65,6 @@ else()
             -Wextra
             -Wpedantic
     )
-endif()
-
-# Sanitizers
-if(ILM_ENABLE_SANITIZERS)
-    if(MSVC)
-        message(FATAL_ERROR "ILM_ENABLE_SANITIZERS currently supports GCC and Clang only.")
-    elseif(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang|AppleClang")
-        target_compile_options(
-            IlmUnitTests
-            PRIVATE
-                -fsanitize=address,undefined
-                -fno-omit-frame-pointer
-        )
-        target_link_options(
-            IlmUnitTests
-            PRIVATE
-                -fsanitize=address,undefined
-        )
-    else()
-        message(FATAL_ERROR "Unsupported compiler for ILM_ENABLE_SANITIZERS.")
-    endif()
 endif()
 
 # Unit tests

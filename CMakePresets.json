@@ -67,6 +67,22 @@
             }
         },
         {
+            "name": "clang-asan-ubsan",
+            "displayName": "Linux / macOS - Clang (ASan + UBSan)",
+            "inherits": "clang",
+            "cacheVariables": {
+                "ILM_SANITIZER": "address;undefined"
+            }
+        },
+        {
+            "name": "clang-tsan",
+            "displayName": "Linux / macOS - Clang (TSan)",
+            "inherits": "clang",
+            "cacheVariables": {
+                "ILM_SANITIZER": "thread"
+            }
+        },
+        {
             "name": "gcc",
             "displayName": "Linux - GCC",
             "inherits": "ninja-base",
@@ -112,6 +128,16 @@
             "name": "clang-Release",
             "configurePreset": "clang",
             "configuration": "Release"
+        },
+        {
+            "name": "clang-asan-ubsan",
+            "configurePreset": "clang-asan-ubsan",
+            "targets": "IlmUnitTests"
+        },
+        {
+            "name": "clang-tsan",
+            "configurePreset": "clang-tsan",
+            "targets": "IlmUnitTests"
         },
         {
             "name": "gcc-Debug",
@@ -171,6 +197,37 @@
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true
+            }
+        },
+        {
+            "name": "clang-asan-ubsan",
+            "configurePreset": "clang-asan-ubsan",
+            "output": {
+                "outputOnFailure": true
+            },
+            "filter": {
+                "include": {
+                    "name": "^Ilm\\.UnitTests$"
+                }
+            },
+            "environment": {
+                "UBSAN_OPTIONS": "print_stacktrace=1",
+                "ASAN_OPTIONS": "detect_stack_use_after_return=1:strict_string_checks=1"
+            }
+        },
+        {
+            "name": "clang-tsan",
+            "configurePreset": "clang-tsan",
+            "output": {
+                "outputOnFailure": true
+            },
+            "filter": {
+                "include": {
+                    "name": "^Ilm\\.UnitTests$"
+                }
+            },
+            "environment": {
+                "TSAN_OPTIONS": "halt_on_error=1:second_deadlock_stack=1"
             }
         },
         {

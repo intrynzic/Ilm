@@ -3,19 +3,22 @@
 //
 // Compares ilm::Ref against std::shared_ptr created two ways:
 //   std_make_shared  std::make_shared<T>()      (1 allocation: object + control block)
-//   std_shared_new   std::shared_ptr<T>(new T)  (2 allocations: same layout as ilm::CreateRef)
-//   ilm_ref          ilm::CreateRef<T>()
+//   std_shared_new   std::shared_ptr<T>(new T)  (2 allocations: object and control block)
+//   ilm_ref          ilm::CreateRef<T>()        (1 allocation: object inside control block)
+//   ilm_ref          ilm::Ref<T>(new T)         (2 allocations: object and control block)
 //
 // Output (in --out-dir, default ./bench_results), all meant for pandas/matplotlib:
 //   timings.csv  tidy/long format, one row per (benchmark, impl, param, repeat)
 //   memory.csv   allocation counts and bytes per object, plus handle sizes
 //   meta.json    compiler, build type, CPU thread count, run settings
 //
-// Build (GCC/Clang, from this folder):
-//   g++ -std=c++23 -O3 -DNDEBUG -I../../Ilm/src/include main.cpp -o ref_bench -pthread
+// Build (GCC/Clang, from root):
+//   cmake --preset <compiler>
+//   cmake --build --preset <compiler>-<config> --target Benchmark_Ref_shared_ptr
+//   Eg:
+//      cmake --build --preset msvc-Release --target Benchmark_Ref_shared_ptr
 // Run:
-//   ./ref_bench --out-dir results
-//   python3 plot.py results
+//   ./Benchmark_Ref_shared_ptr --out-dir bench_results --repeats 100 --max-threads 32 --allow-single-thread-fast-path
 //
 // For stable numbers: Release build, plugged in, and ideally pinned to a few
 // cores (e.g. `taskset -c 2-5 ./ref_bench`) with the CPU governor on "performance".
@@ -196,10 +199,10 @@ namespace
         template <typename T>
         using Weak = std::weak_ptr<T>;
 
-        template <typename T, class... A>
-        static Ptr<T> Create(A&&... a)
+        template <typename T, typename... Args>
+        static Ptr<T> Create(Args&&... a)
         {
-            return std::make_shared<T>(std::forward<A>(a)...);
+            return std::make_shared<T>(std::forward<Args>(a)...);
         }
 
         template <typename T>
@@ -231,10 +234,10 @@ namespace
         template <typename T>
         using Weak = std::weak_ptr<T>;
 
-        template <typename T, class... A>
-        static Ptr<T> Create(A&&... a)
+        template <typename T, typename... Args>
+        static Ptr<T> Create(Args&&... a)
         {
-            return Ptr<T>(new T(std::forward<A>(a)...));
+            return Ptr<T>(new T(std::forward<Args>(a)...));
         }
 
         template <typename T>
@@ -256,9 +259,9 @@ namespace
         }
     };
 
-    struct IlmRef
+    struct IlmCreateRef
     {
-        static constexpr const char* Key = "ilm_ref";
+        static constexpr const char* Key = "ilm_CreateRef";
 
         template <typename T>
         using Ptr = ilm::Ref<T>;
@@ -266,10 +269,45 @@ namespace
         template <typename T>
         using Weak = ilm::WeakRef<T>;
 
-        template <typename T, class... A>
-        static Ptr<T> Create(A&&... a)
+        template <typename T, typename... Args>
+        static Ptr<T> Create(Args&&... a)
         {
-            return ilm::CreateRef<T>(std::forward<A>(a)...);
+            return ilm::CreateRef<T>(std::forward<Args>(a)...);
+        }
+
+        template <typename T>
+        static Weak<T> MakeWeak(const Ptr<T>& p)
+        {
+            return Weak<T>(p);
+        }
+
+        template <typename T>
+        static Ptr<T> Lock(const Weak<T>& w)
+        {
+            return w.Lock();
+        }
+
+        template <typename T>
+        static void Reset(Ptr<T>& p)
+        {
+            p.Reset();
+        }
+    };
+
+    struct IlmRefNew
+    {
+        static constexpr const char* Key = "ilm_Ref_new";
+
+        template <typename T>
+        using Ptr = ilm::Ref<T>;
+
+        template <typename T>
+        using Weak = ilm::WeakRef<T>;
+
+        template <typename T, typename... Args>
+        static Ptr<T> Create(Args&&... a)
+        {
+            return Ptr<T>(new T(std::forward<Args>(a)...));
         }
 
         template <typename T>
@@ -302,7 +340,8 @@ namespace
     {
         f(Tag<StdMakeShared>{});  // first one is the baseline for the console ratios
         f(Tag<StdSharedNew>{});
-        f(Tag<IlmRef>{});
+        f(Tag<IlmCreateRef>{});
+        f(Tag<IlmRefNew>{});
     }
 
     // ----------------------------------------------------------------------------

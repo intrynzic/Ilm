@@ -1,20 +1,10 @@
-#!/usr/bin/env python3
 """
 Plot the results of the ilm::Ref vs std::shared_ptr benchmark.
 
-    python3 plot.py <results-dir> [--out plots] [--format png] [--dpi 150] [--show]
+    uv run python plot.py <results-dir> [--out plots] [--format png] [--dpi 150] [--show]
 
 Reads   <results-dir>/timings.csv, memory.csv, meta.json   (written by ref_bench)
 Writes  one figure per benchmark family into --out (default: <results-dir>/plots)
-
-Requires: pip install matplotlib pandas numpy
-
-timings.csv is tidy/long format, so you can also do your own analysis:
-
-    df = pd.read_csv("results/timings.csv")
-    df[df.benchmark == "copy_destroy"].groupby("impl").ns_per_op.median()
-
-Columns: benchmark, impl, param_name, param, threads, repeat, iterations, ns_per_op
 """
 
 import argparse
@@ -30,18 +20,25 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 # Styling
 # ---------------------------------------------------------------------------
-IMPL_ORDER = ["std_make_shared", "std_shared_new", "ilm_ref"]
+IMPL_ORDER = ["std_make_shared", "std_shared_new", "ilm_CreateRef", "ilm_Ref_new"]
 IMPL_LABEL = {
     "std_make_shared": "std::make_shared",
     "std_shared_new": "std::shared_ptr(new T)",
-    "ilm_ref": "ilm::Ref",
+    "ilm_CreateRef": "ilm::CreateRef",
+    "ilm_Ref_new": "ilm::Ref(new T)",
 }
 IMPL_COLOR = {
     "std_make_shared": "#4C78A8",
     "std_shared_new": "#F58518",
-    "ilm_ref": "#54A24B",
+    "ilm_CreateRef": "#7605F7",
+    "ilm_Ref_new": "#FF062B",
 }
-IMPL_MARKER = {"std_make_shared": "o", "std_shared_new": "s", "ilm_ref": "^"}
+IMPL_MARKER = {
+    "std_make_shared": "o",
+    "std_shared_new": "s",
+    "ilm_CreateRef": "^",
+    "ilm_Ref_new": "D",
+}
 
 BENCH_TITLE = {
     "create_destroy": "Create + destroy one object",
@@ -270,12 +267,14 @@ def contended(df, summary_unused, outdir, fmt, meta, show):
 
 def relative(summary, outdir, fmt, meta, show):
     """
-    Ratio of baseline median / ilm::Ref median for every benchmark point.
-    > 1 means ilm::Ref is faster.
+    Ratio of std median / ilm median for every benchmark point, one panel per ilm impl.
+    > 1 means ilm is faster.
     """
     import matplotlib.pyplot as plt
 
-    if "ilm_ref" not in set(summary.impl):
+    ilm_impls = [i for i in ("ilm_CreateRef", "ilm_Ref_new") if i in set(summary.impl)]
+    bases = ("std_make_shared", "std_shared_new")
+    if not ilm_impls:
         return
 
     bench_rank = {b: i for i, b in enumerate(BENCH_TITLE)}
@@ -287,12 +286,13 @@ def relative(summary, outdir, fmt, meta, show):
     rows = []
     for (bench, pname, param), g in groups:
         m = g.set_index("impl")["median"]
-        if "ilm_ref" not in m:
-            continue
         name = bench if pname == "none" else f"{bench} [{pname}={int(param)}]"
-        for base in ("std_make_shared", "std_shared_new"):
-            if base in m and m["ilm_ref"] > 0:
-                rows.append({"name": name, "baseline": base, "ratio": m[base] / m["ilm_ref"]})
+        for impl in ilm_impls:
+            for base in bases:
+                if impl in m and base in m and m[impl] > 0:
+                    rows.append(
+                        {"name": name, "impl": impl, "baseline": base, "ratio": m[base] / m[impl]}
+                    )
     r = pd.DataFrame(rows)
     if r.empty:
         return
@@ -301,43 +301,44 @@ def relative(summary, outdir, fmt, meta, show):
     y = np.arange(len(names))
     height = 0.4
 
-    fig, ax = plt.subplots(figsize=(10, max(5, 0.32 * len(names) + 1.5)))
-    for k, base in enumerate(("std_make_shared", "std_shared_new")):
-        vals = [
-            r[(r.name == n) & (r.baseline == base)].ratio.iloc[0]
-            if not r[(r.name == n) & (r.baseline == base)].empty
-            else np.nan
-            for n in names
-        ]
-        vals = np.array(vals, dtype=float)
-        # Diverge from 1.0: bars to the right = ilm::Ref faster, to the left = slower
-        ax.barh(
-            y + (k - 0.5) * height,
-            vals - 1.0,
-            height,
-            left=1.0,
-            color=IMPL_COLOR[base],
-            label=f"vs {label(base)}",
-        )
-
-    ax.axvline(1.0, color="black", linewidth=1)
-    ax.set_xscale("log")
-    lo, hi = np.nanmin(r.ratio), np.nanmax(r.ratio)
-    candidates = [0.1, 0.2, 0.25, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10, 20]
-    ticks = [t for t in candidates if lo / 1.3 <= t <= hi * 1.3] or [1]
-    ax.set_xticks(ticks)
-    ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}x"))
-    ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
-    ax.set_yticks(y)
-    ax.set_yticklabels(names, fontsize=8)
-    ax.invert_yaxis()
-    ax.set_xlabel(
-        "Speedup of ilm::Ref = baseline time / ilm::Ref time (log scale).  "
-        "Left of 1x: ilm::Ref slower.  Right: faster."
+    fig, axes = plt.subplots(
+        1,
+        len(ilm_impls),
+        figsize=(8 * len(ilm_impls), max(5, 0.32 * len(names) + 1.5)),
+        sharex=True,
+        sharey=True,
+        squeeze=False,
     )
-    ax.set_title("ilm::Ref relative to std::shared_ptr")
-    ax.grid(True, axis="x", which="both", alpha=0.25)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.05), ncol=2, frameon=False)
+    lo, hi = r.ratio.min(), r.ratio.max()
+    candidates = [0.1, 0.2, 0.33, 0.5, 0.75, 1, 1.5, 2, 3, 4, 6, 8, 10, 20]
+    ticks = [t for t in candidates if lo / 1.3 <= t <= hi * 1.3] or [1]
+
+    for ax, impl in zip(axes[0], ilm_impls):
+        for k, base in enumerate(bases):
+            sel = r[(r.impl == impl) & (r.baseline == base)]
+            vals = sel.set_index("name").ratio.reindex(names).to_numpy()
+            ax.barh(
+                y + (k - 0.5) * height,
+                vals - 1.0,
+                height,
+                left=1.0,
+                color=IMPL_COLOR[base],
+                label=f"vs {label(base)}",
+            )
+        ax.axvline(1.0, color="black", linewidth=1)
+        ax.set_xscale("log")
+        ax.set_xticks(ticks)
+        ax.xaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}x"))
+        ax.xaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+        ax.set_title(label(impl))
+        ax.set_xlabel("std time / ilm time (right of 1x: ilm faster)")
+        ax.grid(True, axis="x", which="both", alpha=0.25)
+
+    axes[0, 0].set_yticks(y)
+    axes[0, 0].set_yticklabels(names, fontsize=8)
+    axes[0, 0].invert_yaxis()
+    axes[0, 0].legend(loc="best")
+    fig.suptitle("ilm::Ref relative to std::shared_ptr")
     finish(fig, meta, outdir / f"relative_speedup.{fmt}", show)
 
 
@@ -361,7 +362,7 @@ def memory(mem, outdir, fmt, meta, show):
         x, [first.loc[i, "sizeof_ptr"] for i in impls], color=[IMPL_COLOR.get(i) for i in impls]
     )
     axes[0].set_xticks(x)
-    axes[0].set_xticklabels([label(i) for i in impls], rotation=15, fontsize=8)
+    axes[0].set_xticklabels([label(i) for i in impls], rotation=25, ha="right", fontsize=8)
     axes[0].set_ylabel("sizeof(handle) in bytes")
     axes[0].set_title("Handle size")
     for xi, i in zip(x, impls):
@@ -377,7 +378,7 @@ def memory(mem, outdir, fmt, meta, show):
         x, [first.loc[i, "allocations"] for i in impls], color=[IMPL_COLOR.get(i) for i in impls]
     )
     axes[1].set_xticks(x)
-    axes[1].set_xticklabels([label(i) for i in impls], rotation=15, fontsize=8)
+    axes[1].set_xticklabels([label(i) for i in impls], rotation=25, ha="right", fontsize=8)
     axes[1].set_ylabel("Heap allocations per object")
     axes[1].set_title("Allocations to create one object")
     axes[1].set_ylim(0, mem.allocations.max() + 1)
@@ -396,7 +397,7 @@ def memory(mem, outdir, fmt, meta, show):
         axes[2].plot(
             d.object_size,
             d[bytes_col] - d.object_size,
-            marker=IMPL_MARKER.get(impl, "o"),
+            linestyle="--" if impl in ("std_shared_new", "ilm_Ref_new") else "-",
             color=IMPL_COLOR.get(impl),
             label=label(impl),
         )

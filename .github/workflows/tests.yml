@@ -168,4 +168,4 @@ jobs:
           run: cmake --build --preset ${{ matrix.compiler }}-${{ env.config }} --target IlmBuildModuleTest
 
         - name: Test module
-          run: ctest --preset ${{ matrix.compiler }}-${{ env.config }} -R "^Ilm\\.BuildModuleTest^" --output-on-failure --verbose
+          run: ctest --preset ${{ matrix.compiler }}-${{ env.config }} -R "^Ilm.BuildModuleTest" --output-on-failure --verbose

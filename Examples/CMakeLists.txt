@@ -1,4 +1,4 @@
-foreach(example Ref Scope WeakRef)
+foreach(example IntrusiveRef Ref Scope WeakRef)
     ilm_add_program(
         Example-${example}
         Example-${example}/main.cpp

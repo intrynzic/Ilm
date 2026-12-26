@@ -816,6 +816,10 @@ namespace ilm
             T* m_Ptr = nullptr;
         };
     }  // namespace intr
+
+    template <typename T>
+    using AutoRef = std::conditional_t<detail::IntrusivelyCountable<T>, intr::Ref<T>, Ref<T>>;
+
     // A non-owning view that grants temporary direct access to reference count
     // manipulation for an existing Ref.
     //

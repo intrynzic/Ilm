@@ -122,7 +122,7 @@ namespace ilm
 
         // T inherits from ilm::RefCounted.
         template <typename T>
-        concept IntrusivelyCountable = PtrConvertibleTo<T, RefCounted>;
+        concept IntrusivelyCountable = std::derived_from<T, RefCounted>;
 
         // Base class for the control block used by RefLike pointers.
         // All strong owners collectively hold one weak count, so only one thread can delete the block.
@@ -596,70 +596,6 @@ namespace ilm
         return static_cast<Wanted*>(scope.Raw());
     }
 
-    // Base class that enables a type to be intrusively-reference counted.
-    // TODO(Adam): We can template this out and use CRTP without actually using T here?
-    ILM_EXPORT class RefCounted
-    {
-    public:
-        void AddRef() noexcept { m_RefCount.fetch_add(1, std::memory_order_relaxed); }
-
-        void Release() noexcept
-        {
-            if (m_RefCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
-                delete this;
-        }
-
-        uint32_t RefCount() const noexcept { return m_RefCount.load(std::memory_order_acquire); }
-
-    protected:
-        constexpr RefCounted() = default;
-        virtual ~RefCounted()  = default;
-
-    private:
-        std::atomic<uint32_t> m_RefCount = 1;
-    };
-
-    // TODO(Adam): Rename or compile into Ref & RefBase.
-    ILM_EXPORT template <detail::IntrusivelyCountable T>
-    class IntrusiveRef
-    {
-    public:
-        // Make constexpr???
-        constexpr explicit IntrusiveRef(T* ptr) noexcept
-            : m_Ptr(ptr)
-        {
-            // if (m_Ptr)
-            //     m_Ptr->AddRef();
-        }
-
-        constexpr IntrusiveRef() = default;
-
-        constexpr ~IntrusiveRef() noexcept
-        {
-            if (m_Ptr)
-                m_Ptr->Release();
-        }
-
-        uint32_t RefCount() const noexcept { return m_Ptr->RefCount(); }
-
-        constexpr T* Raw() const noexcept { return m_Ptr; }
-
-        constexpr T* operator->() const noexcept
-            requires detail::NonVoid<T>
-        {
-            return Raw();
-        }
-
-        constexpr std::add_lvalue_reference_t<T> operator*() const noexcept
-            requires detail::NonVoid<T>
-        {
-            return *Raw();
-        }
-
-    private:
-        T* m_Ptr = nullptr;
-    };
-
     ILM_EXPORT template <typename T>
     class Ref : public detail::RefBase<T>
     {
@@ -813,6 +749,73 @@ namespace ilm
         return static_cast<Wanted*>(ref.Raw());
     }
 
+    namespace intr
+    {
+        // Base class that enables a type to be intrusively-reference counted.
+        // TODO(Adam): We can template this out and use CRTP without actually using T here?
+        ILM_EXPORT class RefCounted
+        {
+        public:
+            void AddRef() noexcept { m_RefCount.fetch_add(1, std::memory_order_relaxed); }
+
+            void Release() noexcept
+            {
+                if (m_RefCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                    delete this;
+            }
+
+            uint32_t RefCount() const noexcept { return m_RefCount.load(std::memory_order_acquire); }
+
+        protected:
+            constexpr RefCounted() = default;
+            virtual ~RefCounted()  = default;
+
+        private:
+            std::atomic<uint32_t> m_RefCount = 0;
+        };
+
+        // TODO(Adam): Rename or compile into Ref & RefBase.
+        // So we're gonna fucking get rid of this now!
+        ILM_EXPORT template <detail::IntrusivelyCountable T>
+        class Ref
+        {
+        public:
+            // Make constexpr???
+            explicit Ref(T* ptr) noexcept
+                : m_Ptr(ptr)
+            {
+                if (m_Ptr)
+                    m_Ptr->AddRef();
+            }
+
+            constexpr Ref() = default;
+
+            constexpr ~Ref() noexcept
+            {
+                if (m_Ptr)
+                    m_Ptr->Release();
+            }
+
+            uint32_t RefCount() const noexcept { return m_Ptr->RefCount(); }
+
+            constexpr T* Raw() const noexcept { return m_Ptr; }
+
+            constexpr T* operator->() const noexcept
+                requires detail::NonVoid<T>
+            {
+                return Raw();
+            }
+
+            constexpr std::add_lvalue_reference_t<T> operator*() const noexcept
+                requires detail::NonVoid<T>
+            {
+                return *Raw();
+            }
+
+        private:
+            T* m_Ptr = nullptr;
+        };
+    }  // namespace intr
     // A non-owning view that grants temporary direct access to reference count
     // manipulation for an existing Ref.
     //

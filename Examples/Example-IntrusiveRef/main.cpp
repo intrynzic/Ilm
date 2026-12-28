@@ -5,7 +5,7 @@ using namespace ilm;
 #include <print>
 
 
-class ExampleClass : public ilm::RefCounted
+class ExampleClass : public ilm::intr::RefCounted
 {
 public:
     constexpr ExampleClass(float f1, float f2, int64_t i1) noexcept
@@ -27,7 +27,7 @@ private:
     int64_t m_I1;
 };
 
-class BaseClass : public ilm::RefCounted
+class BaseClass : public ilm::intr::RefCounted
 {
 public:
     constexpr BaseClass(int number) noexcept
@@ -76,7 +76,7 @@ int main(int argc, char** argv)
     std::println("----------------------------------------------------------------\n");
 
     // Creates a reference-counted pointer to the intrusively-counted type 'ExampleClass'.
-    auto iref = IntrusiveRef<ExampleClass>(new ExampleClass(23.5f, 19.2f, INT64_MAX));
+    auto iref = ilm::intr::CreateRef<ExampleClass>(23.5f, 19.2f, INT64_MAX);
 
     // Retrieve the reference count (use_count) of the pointer
     std::println("iref  ref-count: {}.", iref.RefCount());

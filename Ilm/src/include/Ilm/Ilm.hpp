@@ -60,8 +60,6 @@ namespace ilm
     ILM_EXPORT template <typename T, typename D>
     class Scope;
 
-    ILM_EXPORT class RefCounted;
-
     ILM_EXPORT template <typename T>
     class Ref;
 
@@ -70,6 +68,11 @@ namespace ilm
 
     ILM_EXPORT template <typename T>
     class WeakRef;
+
+    namespace intr
+    {
+        ILM_EXPORT class RefCounted;
+    }
 
     // Contains internal implementation details.
     namespace detail
@@ -122,7 +125,7 @@ namespace ilm
 
         // T inherits from ilm::RefCounted.
         template <typename T>
-        concept IntrusivelyCountable = std::derived_from<T, RefCounted>;
+        concept IntrusivelyCountable = std::derived_from<T, intr::RefCounted>;
 
         // Base class for the control block used by RefLike pointers.
         // All strong owners collectively hold one weak count, so only one thread can delete the block.
@@ -787,12 +790,6 @@ namespace ilm
                 this->ConstructFromRaw(ptr);
             }
 
-            /**
-             * TODO(Adam): WeakRef ctors go here.
-             * But before we implement those, we need to decide if we even want
-             * to support WeakRefs for intrusive counting.
-             */
-
             // TODO(Adam): Alias constructor.
             // TODO(Adam): Move-Alias constructor.
 
@@ -896,7 +893,7 @@ namespace ilm
             }
 
         private:
-            template <typename T2>
+            template <detail::IntrusivelyCountable T2>
             constexpr void ConstructFromRaw(T2* ptr) noexcept
             {
                 if (ptr)
@@ -906,14 +903,14 @@ namespace ilm
                 }
             }
 
-            template <typename T2>
+            template <detail::IntrusivelyCountable T2>
             constexpr void CopyConstructFrom(const Ref<T2>& ref) noexcept
             {
                 m_Ptr = static_cast<T*>(ref.m_Ptr);
                 m_Ptr->AddRef();
             }
 
-            template <typename T2>
+            template <detail::IntrusivelyCountable T2>
             constexpr void MoveConstructFrom(Ref<T2>&& ref) noexcept
             {
                 m_Ptr     = static_cast<T*>(ref.m_Ptr);
@@ -923,9 +920,8 @@ namespace ilm
         private:
             T* m_Ptr = nullptr;
 
-        private:
-            template <typename T2>
-            friend class Ref<T2>;
+            template <detail::IntrusivelyCountable T2>
+            friend class Ref;
         };
 
         ILM_EXPORT template <detail::NonArray T, typename... Args>

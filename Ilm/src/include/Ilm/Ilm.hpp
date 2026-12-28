@@ -54,6 +54,7 @@
 namespace ilm
 {
     using std::uint32_t;
+    using std::uint64_t;
 
     ILM_EXPORT template <typename T>
     struct DefaultDelete;

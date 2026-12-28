@@ -1298,10 +1298,12 @@ int main(int argc, char** argv)
 
     std::fprintf(
         stderr,
-        "ilm::Ref vs std::shared_ptr | repeats=%d min-time=%.1fms | sizeof(ilm::Ref)=%zu sizeof(shared_ptr)=%zu\n",
+        "ilm::Ref vs ilm::intr::Ref vs std::shared_ptr | repeats=%d min-time=%.1fms | sizeof(ilm::Ref)=%zu "
+        "sizeof(ilm::intr::Ref)=%zu sizeof(shared_ptr)=%zu\n",
         cfg.repeats,
         cfg.minTimeMs,
         sizeof(ilm::Ref<int>),
+        sizeof(ilm::intr::Ref<ilm::intr::RefCounted>),
         sizeof(std::shared_ptr<int>)
     );
     std::fprintf(

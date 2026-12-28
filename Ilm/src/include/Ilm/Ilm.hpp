@@ -69,6 +69,11 @@ namespace ilm
     ILM_EXPORT template <typename T>
     class WeakRef;
 
+    namespace intr
+    {
+        ILM_EXPORT class RefCounted;
+    }
+
     // Contains internal implementation details.
     namespace detail
     {
@@ -117,6 +122,10 @@ namespace ilm
         // T is wrapped into an instantiation of Ref, WeakRef or UnsafeRef.
         template <typename T>
         concept RefLike = IsRefLike<T>;
+
+        // T inherits from ilm::RefCounted.
+        template <typename T>
+        concept IntrusivelyCountable = std::derived_from<T, intr::RefCounted>;
 
         // Base class for the control block used by RefLike pointers.
         // All strong owners collectively hold one weak count, so only one thread can delete the block.
@@ -742,6 +751,189 @@ namespace ilm
     {
         return static_cast<Wanted*>(ref.Raw());
     }
+
+    namespace intr
+    {
+        // Base class that enables a type to be intrusively-reference counted.
+        // TODO(Adam): We can template this out and use CRTP without actually using T here?
+        ILM_EXPORT class RefCounted
+        {
+        public:
+            // TODO(Adam): Rename to IncRef
+            void AddRef() noexcept { m_RefCount.fetch_add(1, std::memory_order_relaxed); }
+
+            void Release() noexcept
+            {
+                if (m_RefCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                    delete this;
+            }
+
+            uint32_t RefCount() const noexcept { return m_RefCount.load(std::memory_order_acquire); }
+
+        protected:
+            constexpr RefCounted() = default;
+            virtual ~RefCounted()  = default;
+
+        private:
+            std::atomic<uint32_t> m_RefCount = 0;
+        };
+
+        ILM_EXPORT template <detail::IntrusivelyCountable T>
+        class Ref
+        {
+        public:
+            constexpr explicit Ref(T* ptr) noexcept { this->ConstructFromRaw(ptr); }
+
+            template <detail::PtrConvertibleTo<T> T2>
+            constexpr explicit Ref(T2* ptr) noexcept
+            {
+                this->ConstructFromRaw(ptr);
+            }
+
+            // TODO(Adam): Alias constructor.
+            // TODO(Adam): Move-Alias constructor.
+
+            template <detail::PtrConvertibleTo<T> T2>
+            constexpr Ref(const Ref<T2>& ref) noexcept
+            {
+                this->CopyConstructFrom(ref);
+            }
+
+            constexpr Ref(const Ref& ref) noexcept { this->CopyConstructFrom(ref); }
+
+            constexpr Ref& operator=(const Ref& other) noexcept
+            {
+                Ref(other).Swap(*this);
+                return *this;
+            }
+
+            template <detail::PtrConvertibleTo<T> T2>
+            constexpr Ref& operator=(const Ref<T2>& other) noexcept
+            {
+                Ref(other).Swap(*this);
+                return *this;
+            }
+
+            template <detail::PtrConvertibleTo<T> T2>
+            constexpr Ref(Ref<T2>&& ref) noexcept
+            {
+                this->MoveConstructFrom(std::move(ref));
+            }
+
+            constexpr Ref(Ref&& ref) noexcept { this->MoveConstructFrom(std::move(ref)); }
+
+            constexpr Ref& operator=(Ref&& other) noexcept
+            {
+                Ref(std::move(other)).Swap(*this);
+                return *this;
+            }
+
+            template <detail::PtrConvertibleTo<T> T2>
+            constexpr Ref& operator=(Ref<T2>&& other) noexcept
+            {
+                Ref(std::move(other)).Swap(*this);
+                return *this;
+            }
+
+            constexpr Ref(std::nullptr_t) noexcept
+                : m_Ptr(nullptr)
+            {
+            }
+
+            constexpr Ref& operator=(std::nullptr_t) noexcept
+            {
+                Reset();
+                return *this;
+            }
+
+            constexpr Ref() = default;
+
+            constexpr ~Ref() noexcept
+            {
+                if (m_Ptr)
+                    m_Ptr->Release();
+            }
+
+            constexpr void Swap(Ref& other) noexcept
+            {
+                if (this != &other)
+                    std::swap(m_Ptr, other.m_Ptr);
+            }
+
+            constexpr void Reset(T* newPtr) noexcept { Ref(newPtr).Swap(*this); }
+
+            template <detail::PtrConvertibleTo<T> T2>
+            constexpr void Reset(T2* newPtr)
+            {
+                Reset(static_cast<T*>(newPtr));
+            }
+
+            constexpr void Reset() noexcept { Reset(static_cast<T*>(nullptr)); }
+
+            uint32_t RefCount() const noexcept { return m_Ptr->RefCount(); }
+
+            constexpr bool Unique() const noexcept { return RefCount() == 1; }
+
+            constexpr T* Raw() const noexcept { return m_Ptr; }
+
+            constexpr bool Valid() const noexcept { return Raw() != nullptr; }
+
+            constexpr explicit operator bool() const noexcept { return Valid(); }
+
+            constexpr T* operator->() const noexcept
+                requires detail::NonVoid<T>
+            {
+                return Raw();
+            }
+
+            constexpr std::add_lvalue_reference_t<T> operator*() const noexcept
+                requires detail::NonVoid<T>
+            {
+                return *Raw();
+            }
+
+        private:
+            template <detail::IntrusivelyCountable T2>
+            constexpr void ConstructFromRaw(T2* ptr) noexcept
+            {
+                if (ptr)
+                {
+                    m_Ptr = ptr;
+                    m_Ptr->AddRef();
+                }
+            }
+
+            template <detail::IntrusivelyCountable T2>
+            constexpr void CopyConstructFrom(const Ref<T2>& ref) noexcept
+            {
+                m_Ptr = static_cast<T*>(ref.m_Ptr);
+                m_Ptr->AddRef();
+            }
+
+            template <detail::IntrusivelyCountable T2>
+            constexpr void MoveConstructFrom(Ref<T2>&& ref) noexcept
+            {
+                m_Ptr     = static_cast<T*>(ref.m_Ptr);
+                ref.m_Ptr = nullptr;
+            }
+
+        private:
+            T* m_Ptr = nullptr;
+
+            template <detail::IntrusivelyCountable T2>
+            friend class Ref;
+        };
+
+        ILM_EXPORT template <detail::NonArray T, typename... Args>
+        [[nodiscard("Discarding a Ref leaks the resource!")]]
+        constexpr Ref<T> CreateRef(Args&&... args) noexcept
+        {
+            return Ref<T>(new T(std::forward<Args>(args)...));
+        }
+    }  // namespace intr
+
+    template <typename T>
+    using AutoRef = std::conditional_t<detail::IntrusivelyCountable<T>, intr::Ref<T>, Ref<T>>;
 
     // A non-owning view that grants temporary direct access to reference count
     // manipulation for an existing Ref.

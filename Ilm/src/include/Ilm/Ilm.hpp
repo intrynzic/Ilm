@@ -43,6 +43,7 @@
 #    include <concepts>
 #    include <cstdint>
 #    include <functional>
+#    include <limits>
 #    include <memory>
 #    include <ostream>
 #    include <type_traits>
@@ -133,35 +134,51 @@ namespace ilm
                                        && std::derived_from<T, intr::RefCounted<typename T::RefCountedType>>;
 
         // Base class for the control block used by RefLike pointers.
-        // All strong owners collectively hold one weak count, so only one thread can delete the block.
-        // TODO(Adam): Create an intrusive version of this too, and profile this one against intrusive.
+        // Strong and weak reference counts are stored in a single atomic uint64 - 32 bits each for strong & weak refs.
+        //
         // TODO(Adam): Can we pass the DestroyObject function as a template param?
         class ControlBlockBase
         {
+        private:
+            static inline constexpr uint64_t STRONG_MASK = std::numeric_limits<uint32_t>::max();
+            static inline constexpr uint64_t WEAK_SHIFT  = 32;
+            static inline constexpr uint64_t WEAK_MASK   = STRONG_MASK << WEAK_SHIFT;
+
         public:
             virtual constexpr ~ControlBlockBase()           = default;
             virtual constexpr void DestroyObject() noexcept = 0;
 
-            uint32_t GetStrongs() const noexcept { return m_Strongs.load(std::memory_order_acquire); }
+            uint32_t GetStrongs() const noexcept
+            {
+                return static_cast<uint32_t>(m_PackedCounts.load(std::memory_order_acquire) & STRONG_MASK);
+            }
 
             uint32_t GetWeaks() const noexcept
             {
-                return m_Weaks.load(std::memory_order_acquire) - (GetStrongs() != 0 ? 1 : 0);
+                const uint64_t packed = m_PackedCounts.load(std::memory_order_acquire);
+                return static_cast<uint32_t>(
+                    ((packed & WEAK_MASK) >> WEAK_SHIFT) - (((packed & STRONG_MASK) != 0) ? 1 : 0)
+                );
             }
 
-            void IncRef() noexcept { m_Strongs.fetch_add(1, std::memory_order_relaxed); }
+            void IncRef() noexcept
+            {
+                // Naturally adds to the lower-32 bits.
+                (void)m_PackedCounts.fetch_add(1ull, std::memory_order_relaxed);
+            }
 
             // Takes a strong reference only if the object is still alive.
             bool TryIncRef() noexcept
             {
                 // CAS Loop, makes WeakRef locking safe against concurrent destruction.
                 // TODO(Adam): Investigate replacing this CAS loop with sticky fetch_or
-                unsigned count = m_Strongs.load(std::memory_order_relaxed);
-                while (count != 0)
+
+                uint64_t packed = m_PackedCounts.load(std::memory_order_relaxed);
+                while ((packed & STRONG_MASK) != 0)
                 {
-                    if (m_Strongs.compare_exchange_weak(
-                            count,
-                            count + 1,
+                    if (m_PackedCounts.compare_exchange_weak(
+                            packed,
+                            packed + 1,
                             std::memory_order_acq_rel,
                             std::memory_order_relaxed
                         ))
@@ -173,24 +190,42 @@ namespace ilm
 
             void DecRef() noexcept
             {
-                if (m_Strongs.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                if ((m_PackedCounts.fetch_sub(1ull, std::memory_order_acq_rel) & STRONG_MASK) == 1)
                 {
                     DestroyObject();
                     DecWeakRef();
                 }
             }
 
-            void IncWeakRef() noexcept { m_Weaks.fetch_add(1, std::memory_order_relaxed); }
+            void IncWeakRef() noexcept
+            {
+                // TODO(Adam): This approach works for every normal value of the weak-refcount
+                // except when it equals UINT32_MAX - in this case, the weak-refcount will wrap
+                // back to 0 and carries +1 into the strong-refcount, erroneously incrementing it!
+                // A possible way to prevent this carry would be to use a CAS loop & TryIncrWeakRef.
+                (void)m_PackedCounts.fetch_add(1ull << WEAK_SHIFT, std::memory_order_relaxed);
+            }
 
             void DecWeakRef() noexcept
             {
-                if (m_Weaks.fetch_sub(1, std::memory_order_acq_rel) == 1)
+                constexpr uint64_t WEAK_ONE = 1ull << WEAK_SHIFT;
+                const uint64_t prev         = m_PackedCounts.fetch_sub(WEAK_ONE, std::memory_order_acq_rel);
+
+                // Only delete if this was the last weak ref AND no strong refs remain.
+                if (((prev & WEAK_MASK) == WEAK_ONE) && ((prev & STRONG_MASK) == 0))
                     delete this;
             }
 
         private:
-            std::atomic_uint m_Strongs = 1;
-            std::atomic_uint m_Weaks   = 1;
+            // Stores the combined strong and weak reference counts in a single u64.
+            //  - Low 32 bits: strong count
+            //  - High 32 bits: weak count
+            //
+            // We chose this approach over using two separate u32s because it allows us to
+            // access both counts in a single atomic op - rather than two separate ops.
+            //
+            // The current implementation requires the strong & weak counts to be default-initialized to 1.
+            std::atomic<uint64_t> m_PackedCounts = 1ull | (1ull << WEAK_SHIFT);
         };
 
         // This control block manages a separately allocated object and its deleter.

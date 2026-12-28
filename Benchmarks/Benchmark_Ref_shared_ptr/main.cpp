@@ -4,8 +4,9 @@
 // Compares ilm::Ref against std::shared_ptr created two ways:
 //   std_make_shared  std::make_shared<T>()      (1 allocation: object + control block)
 //   std_shared_new   std::shared_ptr<T>(new T)  (2 allocations: object and control block)
-//   ilm_ref          ilm::CreateRef<T>()        (1 allocation: object inside control block)
-//   ilm_ref          ilm::Ref<T>(new T)         (2 allocations: object and control block)
+//   ilm_CreateRef    ilm::CreateRef<T>()        (1 allocation: object inside control block)
+//   ilm_Ref_new      ilm::Ref<T>(new T)         (2 allocations: object and control block)
+//   ilm_intr_Ref     ilm::intr::CreateRef<T>()  (1 allocation: count inside object; no weak benchmarks)
 //
 // Output (in --out-dir, default ./bench_results), all meant for pandas/matplotlib:
 //   timings.csv  tidy/long format, one row per (benchmark, impl, param, repeat)
@@ -166,21 +167,29 @@ namespace
     // ----------------------------------------------------------------------------
     // User-provided constructor => default-initialized storage (no memset), so every
     // implementation does identical work constructing the object.
-    template <size_t N>
-    struct Payload
+    // Root is empty for external control blocks and ilm::intr::RefCounted for intrusive ones,
+    // so every implementation benchmarks the same members.
+    struct NoRoot
+    {
+    };
+
+    template <size_t N, typename Root>
+    struct Payload : Root
     {
         Payload() noexcept { data[0] = 1; }
         unsigned char data[N];
     };
 
-    struct Base
+    template <typename Root>
+    struct Base : Root
     {
         virtual ~Base() = default;
         virtual int F() const noexcept { return 1; }
         int b = 0;
     };
 
-    struct Derived : Base
+    template <typename Root>
+    struct Derived : Base<Root>
     {
         int F() const noexcept override { return 2; }
         int d = 0;
@@ -192,6 +201,7 @@ namespace
     struct StdMakeShared
     {
         static constexpr const char* Key = "std_make_shared";
+        using Root                       = NoRoot;
 
         template <typename T>
         using Ptr = std::shared_ptr<T>;
@@ -227,6 +237,7 @@ namespace
     struct StdSharedNew
     {
         static constexpr const char* Key = "std_shared_new";
+        using Root                       = NoRoot;
 
         template <typename T>
         using Ptr = std::shared_ptr<T>;
@@ -262,6 +273,7 @@ namespace
     struct IlmCreateRef
     {
         static constexpr const char* Key = "ilm_CreateRef";
+        using Root                       = NoRoot;
 
         template <typename T>
         using Ptr = ilm::Ref<T>;
@@ -297,6 +309,7 @@ namespace
     struct IlmRefNew
     {
         static constexpr const char* Key = "ilm_Ref_new";
+        using Root                       = NoRoot;
 
         template <typename T>
         using Ptr = ilm::Ref<T>;
@@ -329,6 +342,32 @@ namespace
         }
     };
 
+    struct IlmIntrRef
+    {
+        static constexpr const char* Key = "ilm_intr_Ref";
+        using Root                       = ilm::intr::RefCounted;
+
+        template <typename T>
+        using Ptr = ilm::intr::Ref<T>;
+
+        // No Weak alias: weak benchmarks skip this implementation.
+
+        template <typename T, typename... Args>
+        static Ptr<T> Create(Args&&... a)
+        {
+            return ilm::intr::CreateRef<T>(std::forward<Args>(a)...);
+        }
+
+        template <typename T>
+        static void Reset(Ptr<T>& p)
+        {
+            p.Reset();
+        }
+    };
+
+    template <typename I>
+    concept HasWeak = requires { typename I::template Weak<int>; };
+
     template <typename T>
     struct Tag
     {
@@ -338,10 +377,11 @@ namespace
     template <typename F>
     void ForImpls(F&& f)
     {
-        f(Tag<StdMakeShared>{});  // first one is the baseline for the console ratios
+        f(Tag<StdMakeShared>{});  // First one is the baseline for the console ratios
         f(Tag<StdSharedNew>{});
         f(Tag<IlmCreateRef>{});
         f(Tag<IlmRefNew>{});
+        f(Tag<IlmIntrRef>{});
     }
 
     // ----------------------------------------------------------------------------
@@ -497,7 +537,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T       = Payload<N>;
+                              using T       = Payload<N, typename I::Root>;
                               const auto t0 = Clock::now();
                               for (uint64_t i = 0; i < iters; ++i)
                               {
@@ -533,7 +573,7 @@ namespace
                           static_cast<double>(kBatch),
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<N>;
+                              using T = Payload<N, typename I::Root>;
                               using P = typename I::template Ptr<T>;
                               std::vector<P> v;
                               v.reserve(kBatch);
@@ -572,7 +612,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<64>;
+                              using T = Payload<64, typename I::Root>;
                               auto p  = I::template Create<T>();
                               DoNotOptimize(p);
 
@@ -607,7 +647,7 @@ namespace
                           2.0,
                           [](uint64_t iters) -> double
                           {
-                              using T  = Payload<64>;
+                              using T  = Payload<64, typename I::Root>;
                               auto s1  = I::template Create<T>();
                               auto s2  = I::template Create<T>();
                               auto cur = s1;
@@ -648,7 +688,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<64>;
+                              using T = Payload<64, typename I::Root>;
                               using P = typename I::template Ptr<T>;
                               P a     = I::template Create<T>();
                               DoNotOptimize(a);
@@ -686,7 +726,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<64>;
+                              using T = Payload<64, typename I::Root>;
                               auto p  = I::template Create<T>();
                               DoNotOptimize(p);
                               uint64_t sum = 0;
@@ -724,13 +764,13 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              auto d = I::template Create<Derived>();
+                              auto d = I::template Create<Derived<typename I::Root>>();
                               DoNotOptimize(d);
 
                               const auto t0 = Clock::now();
                               for (uint64_t i = 0; i < iters; ++i)
                               {
-                                  typename I::template Ptr<Base> b = d;
+                                  typename I::template Ptr<Base<typename I::Root>> b = d;
                                   DoNotOptimize(b);
                               }
                               return ElapsedNs(t0, Clock::now());
@@ -753,24 +793,27 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                cases.push_back(
-                    Case{ I::Key,
-                          1.0,
-                          [](uint64_t iters) -> double
-                          {
-                              using T = Payload<64>;
-                              auto p  = I::template Create<T>();
-                              DoNotOptimize(p);
-
-                              const auto t0 = Clock::now();
-                              for (uint64_t i = 0; i < iters; ++i)
+                if constexpr (HasWeak<I>)
+                {
+                    cases.push_back(
+                        Case{ I::Key,
+                              1.0,
+                              [](uint64_t iters) -> double
                               {
-                                  auto w = I::template MakeWeak<T>(p);
-                                  DoNotOptimize(w);
-                              }
-                              return ElapsedNs(t0, Clock::now());
-                          } }
-                );
+                                  using T = Payload<64, typename I::Root>;
+                                  auto p  = I::template Create<T>();
+                                  DoNotOptimize(p);
+
+                                  const auto t0 = Clock::now();
+                                  for (uint64_t i = 0; i < iters; ++i)
+                                  {
+                                      auto w = I::template MakeWeak<T>(p);
+                                      DoNotOptimize(w);
+                                  }
+                                  return ElapsedNs(t0, Clock::now());
+                              } }
+                    );
+                }
             }
         );
 
@@ -788,26 +831,29 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                cases.push_back(
-                    Case{ I::Key,
-                          1.0,
-                          [](uint64_t iters) -> double
-                          {
-                              using T = Payload<64>;
-                              auto p  = I::template Create<T>();
-                              auto w  = I::template MakeWeak<T>(p);
-                              DoNotOptimize(p);
-                              DoNotOptimize(w);
-
-                              const auto t0 = Clock::now();
-                              for (uint64_t i = 0; i < iters; ++i)
+                if constexpr (HasWeak<I>)
+                {
+                    cases.push_back(
+                        Case{ I::Key,
+                              1.0,
+                              [](uint64_t iters) -> double
                               {
-                                  auto l = I::template Lock<T>(w);
-                                  DoNotOptimize(l);
-                              }
-                              return ElapsedNs(t0, Clock::now());
-                          } }
-                );
+                                  using T = Payload<64, typename I::Root>;
+                                  auto p  = I::template Create<T>();
+                                  auto w  = I::template MakeWeak<T>(p);
+                                  DoNotOptimize(p);
+                                  DoNotOptimize(w);
+
+                                  const auto t0 = Clock::now();
+                                  for (uint64_t i = 0; i < iters; ++i)
+                                  {
+                                      auto l = I::template Lock<T>(w);
+                                      DoNotOptimize(l);
+                                  }
+                                  return ElapsedNs(t0, Clock::now());
+                              } }
+                    );
+                }
             }
         );
 
@@ -825,26 +871,29 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                cases.push_back(
-                    Case{ I::Key,
-                          1.0,
-                          [](uint64_t iters) -> double
-                          {
-                              using T = Payload<64>;
-                              auto p  = I::template Create<T>();
-                              auto w  = I::template MakeWeak<T>(p);
-                              I::template Reset<T>(p);
-                              DoNotOptimize(w);
-
-                              const auto t0 = Clock::now();
-                              for (uint64_t i = 0; i < iters; ++i)
+                if constexpr (HasWeak<I>)
+                {
+                    cases.push_back(
+                        Case{ I::Key,
+                              1.0,
+                              [](uint64_t iters) -> double
                               {
-                                  auto l = I::template Lock<T>(w);
-                                  DoNotOptimize(l);
-                              }
-                              return ElapsedNs(t0, Clock::now());
-                          } }
-                );
+                                  using T = Payload<64, typename I::Root>;
+                                  auto p  = I::template Create<T>();
+                                  auto w  = I::template MakeWeak<T>(p);
+                                  I::template Reset<T>(p);
+                                  DoNotOptimize(w);
+
+                                  const auto t0 = Clock::now();
+                                  for (uint64_t i = 0; i < iters; ++i)
+                                  {
+                                      auto l = I::template Lock<T>(w);
+                                      DoNotOptimize(l);
+                                  }
+                                  return ElapsedNs(t0, Clock::now());
+                              } }
+                    );
+                }
             }
         );
 
@@ -866,7 +915,7 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                using T = Payload<64>;
+                using T = Payload<64, typename I::Root>;
                 using P = typename I::template Ptr<T>;
 
                 auto v = std::make_shared<std::vector<P>>();
@@ -905,7 +954,7 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                using T = Payload<64>;
+                using T = Payload<64, typename I::Root>;
                 using P = typename I::template Ptr<T>;
 
                 auto v = std::make_shared<std::vector<P>>();
@@ -950,7 +999,7 @@ namespace
     template <typename I>
     double ContendedCopy(unsigned threads, uint64_t iters)
     {
-        using T = Payload<64>;
+        using T = Payload<64, typename I::Root>;
         using P = typename I::template Ptr<T>;
 
         P shared = I::template Create<T>();
@@ -1021,7 +1070,7 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                using T = Payload<N>;
+                using T = Payload<N, typename I::Root>;
                 using P = typename I::template Ptr<T>;
 
                 AllocTracker::Reset();
@@ -1150,8 +1199,9 @@ namespace
         for (size_t i = 0; i < threadCounts.size(); ++i)
             f << (i ? ", " : "") << threadCounts[i];
         f << "],\n";
-        f << "  \"sizeof\": { \"ilm_ref\": " << sizeof(ilm::Ref<int>)
-          << ", \"std_shared_ptr\": " << sizeof(std::shared_ptr<int>) << " }\n";
+        f << "  \"sizeof\": { \"ilm_Ref\": " << sizeof(ilm::Ref<int>)
+          << ", \"std_shared_ptr\": " << sizeof(std::shared_ptr<int>)
+          << ", \"ilm_intr_Ref\": " << sizeof(ilm::intr::Ref<ilm::intr::RefCounted>) << " }\n";
         f << "}\n";
     }
 

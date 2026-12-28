@@ -20,24 +20,27 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 # Styling
 # ---------------------------------------------------------------------------
-IMPL_ORDER = ["std_make_shared", "std_shared_new", "ilm_CreateRef", "ilm_Ref_new"]
+IMPL_ORDER = ["std_make_shared", "std_shared_new", "ilm_CreateRef", "ilm_Ref_new", "ilm_intr_Ref"]
 IMPL_LABEL = {
     "std_make_shared": "std::make_shared",
     "std_shared_new": "std::shared_ptr(new T)",
     "ilm_CreateRef": "ilm::CreateRef",
     "ilm_Ref_new": "ilm::Ref(new T)",
+    "ilm_intr_Ref": "ilm::intr::CreateRef",
 }
 IMPL_COLOR = {
     "std_make_shared": "#4C78A8",
     "std_shared_new": "#F58518",
     "ilm_CreateRef": "#7605F7",
     "ilm_Ref_new": "#FF062B",
+    "ilm_intr_Ref": "#63F403",
 }
 IMPL_MARKER = {
     "std_make_shared": "o",
     "std_shared_new": "s",
     "ilm_CreateRef": "^",
     "ilm_Ref_new": "D",
+    "ilm_intr_Ref": "v",
 }
 
 BENCH_TITLE = {
@@ -272,7 +275,7 @@ def relative(summary, outdir, fmt, meta, show):
     """
     import matplotlib.pyplot as plt
 
-    ilm_impls = [i for i in ("ilm_CreateRef", "ilm_Ref_new") if i in set(summary.impl)]
+    ilm_impls = [i for i in ("ilm_CreateRef", "ilm_Ref_new", "ilm_intr_Ref") if i in set(summary.impl)]
     bases = ("std_make_shared", "std_shared_new")
     if not ilm_impls:
         return

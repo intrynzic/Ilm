@@ -127,47 +127,74 @@ def finish(fig, meta, path, show):
 # ---------------------------------------------------------------------------
 # Plots
 # ---------------------------------------------------------------------------
-def line_plot(
-    summary,
-    bench,
-    outdir,
-    fmt,
-    meta,
-    show,
-    logx=True,
-    logy=False,
-    value_label="Time per operation (ns)",
-):
+BASELINE = "std_make_shared"
+
+
+def draw_series(ax, s, column="median", band=True):
+    """Lines with hollow markers of decreasing size, so coincident points stay visible."""
+    impls = ordered_impls(s.impl.unique())
+    for k, impl in enumerate(impls):
+        d = s[s.impl == impl].sort_values("param")
+        ax.plot(
+            d.param,
+            d[column],
+            marker=IMPL_MARKER.get(impl, "o"),
+            markersize=13 - 2 * k,
+            markerfacecolor="none",
+            markeredgewidth=1.8,
+            linewidth=1.3,
+            color=IMPL_COLOR.get(impl),
+            label=label(impl),
+        )
+        if band:
+            ax.fill_between(
+                d.param, d.q25, d.q75, color=IMPL_COLOR.get(impl), alpha=0.12, linewidth=0
+            )
+
+
+def style_axis(ax, params, ylabel, title, logy=False):
+    ax.set_xscale("log", base=2)
+    ax.set_xticks(params)
+    ax.set_xticklabels([f"{int(p):,}" for p in params])
+    ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
+    if logy:
+        ax.set_yscale("log")
+        # Plain numbers (20, 50, 100) instead of powers of ten.
+        ax.yaxis.set_major_locator(
+            matplotlib.ticker.LogLocator(subs=(1.0, 1.5, 2.0, 3.0, 4.0, 5.0, 6.0, 8.0))
+        )
+        ax.yaxis.set_major_formatter(matplotlib.ticker.FuncFormatter(lambda v, _: f"{v:g}"))
+        ax.yaxis.set_minor_formatter(matplotlib.ticker.NullFormatter())
+    ax.set_ylabel(ylabel)
+    ax.set_title(title)
+    ax.grid(True, which="both", alpha=0.25)
+
+
+def draw_relative(ax, s, params):
+    base = s[s.impl == BASELINE].set_index("param")["median"]
+    rel = s.assign(ratio=s["median"] / s.param.map(base))
+    draw_series(ax, rel, column="ratio", band=False)
+    ax.axhline(1.0, color="black", linewidth=0.8, alpha=0.5)
+    style_axis(ax, params, f"Time / {label(BASELINE)}", "Relative (below 1 = faster)")
+
+
+def line_plot(summary, bench, outdir, fmt, meta, show):
     import matplotlib.pyplot as plt
 
     s = summary[summary.benchmark == bench]
     if s.empty:
         return
     pname = s.param_name.iloc[0]
+    params = sorted(s.param.unique())
 
-    fig, ax = plt.subplots(figsize=(8, 5))
-    for impl in ordered_impls(s.impl.unique()):
-        d = s[s.impl == impl].sort_values("param")
-        ax.plot(
-            d.param,
-            d["median"],
-            marker=IMPL_MARKER.get(impl, "o"),
-            color=IMPL_COLOR.get(impl),
-            label=label(impl),
-        )
-        ax.fill_between(d.param, d.q25, d.q75, color=IMPL_COLOR.get(impl), alpha=0.18, linewidth=0)
-
-    if logx:
-        ax.set_xscale("log", base=2)
-    if logy:
-        ax.set_yscale("log")
-    ax.set_xlabel(PARAM_LABEL.get(pname, pname))
-    ax.set_ylabel(value_label)
-    ax.set_title(BENCH_TITLE.get(bench, bench))
-    ax.grid(True, which="both", alpha=0.25)
-    ax.legend()
-    if not logy:
-        ax.set_ylim(bottom=0)
+    fig, (top, bottom) = plt.subplots(2, 1, figsize=(10, 9), sharex=True)
+    draw_series(top, s)
+    style_axis(
+        top, params, "Time per operation (ns, log)", BENCH_TITLE.get(bench, bench), logy=True
+    )
+    draw_relative(bottom, s, params)
+    bottom.set_xlabel(PARAM_LABEL.get(pname, pname))
+    top.legend(fontsize=8, ncol=2)
     finish(fig, meta, outdir / f"{bench}.{fmt}", show)
 
 
@@ -218,52 +245,34 @@ def scalar_bars(df, outdir, fmt, meta, show):
     finish(fig, meta, outdir / f"handle_operations.{fmt}", show)
 
 
-def contended(df, summary_unused, outdir, fmt, meta, show):
+def contended(df, summary, outdir, fmt, meta, show):
     import matplotlib.pyplot as plt
 
     d = df[df.benchmark == "contended_copy"].copy()
     if d.empty:
         return
-    d["throughput_mops"] = (
-        d.threads / d.ns_per_op * 1e3
-    )  # total copy+destroy ops/s across all threads, in millions
-    lat = summarize(d, "ns_per_op")
+    # Total copy+destroy ops/s across all threads, in millions
+    d["throughput_mops"] = d.threads / d.ns_per_op * 1e3
+    lat = summary[summary.benchmark == "contended_copy"]
     thr = summarize(d, "throughput_mops")
+    params = sorted(lat.param.unique())
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 5))
-    for ax, s, ylabel, title in (
-        (axes[0], lat, "Latency per copy + destroy (ns)", "Per-thread latency (lower is better)"),
-        (
-            axes[1],
-            thr,
-            "Total throughput (million copies/s)",
-            "Aggregate throughput (higher is better)",
-        ),
-    ):
-        for impl in ordered_impls(s.impl.unique()):
-            r = s[s.impl == impl].sort_values("param")
-            ax.plot(
-                r.param,
-                r["median"],
-                marker=IMPL_MARKER.get(impl, "o"),
-                color=IMPL_COLOR.get(impl),
-                label=label(impl),
-            )
-            ax.fill_between(
-                r.param, r.q25, r.q75, color=IMPL_COLOR.get(impl), alpha=0.18, linewidth=0
-            )
-        ax.set_xscale("log", base=2)
-        ax.set_xlabel("Threads")
-        ax.set_ylabel(ylabel)
-        ax.set_title(title)
-        ax.set_ylim(bottom=0)
-        ax.grid(True, which="both", alpha=0.25)
-        ax.legend()
-
-    for ax in axes:
-        ax.set_xticks(sorted(d.threads.unique()))
-        ax.get_xaxis().set_major_formatter(matplotlib.ticker.ScalarFormatter())
-
+    fig, axes = plt.subplots(3, 1, figsize=(10, 12), sharex=True)
+    draw_series(axes[0], lat)
+    style_axis(
+        axes[0], params, "Latency (ns, log)", "Per-thread latency (lower is better)", logy=True
+    )
+    draw_series(axes[1], thr)
+    style_axis(
+        axes[1],
+        params,
+        "Million copies/s (log)",
+        "Aggregate throughput (higher is better)",
+        logy=True,
+    )
+    draw_relative(axes[2], lat, params)
+    axes[2].set_xlabel("Threads")
+    axes[0].legend(fontsize=8)
     fig.suptitle(BENCH_TITLE["contended_copy"])
     finish(fig, meta, outdir / f"contended_copy.{fmt}", show)
 
@@ -275,7 +284,9 @@ def relative(summary, outdir, fmt, meta, show):
     """
     import matplotlib.pyplot as plt
 
-    ilm_impls = [i for i in ("ilm_CreateRef", "ilm_Ref_new", "ilm_intr_Ref") if i in set(summary.impl)]
+    ilm_impls = [
+        i for i in ("ilm_CreateRef", "ilm_Ref_new", "ilm_intr_Ref") if i in set(summary.impl)
+    ]
     bases = ("std_make_shared", "std_shared_new")
     if not ilm_impls:
         return
@@ -458,9 +469,9 @@ def main():
 
     scalar_bars(df, out, args.format, meta, args.show)
     for bench in ("create_destroy", "create_batch"):
-        line_plot(summary, bench, out, args.format, meta, args.show, logx=True)
+        line_plot(summary, bench, out, args.format, meta, args.show)
     for bench in ("container_copy", "container_iterate"):
-        line_plot(summary, bench, out, args.format, meta, args.show, logx=True)
+        line_plot(summary, bench, out, args.format, meta, args.show)
     contended(df, summary, out, args.format, meta, args.show)
     relative(summary, out, args.format, meta, args.show)
     memory(mem, out, args.format, meta, args.show)

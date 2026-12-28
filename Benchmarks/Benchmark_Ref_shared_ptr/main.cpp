@@ -169,27 +169,28 @@ namespace
     // implementation does identical work constructing the object.
     // Root is empty for external control blocks and ilm::intr::RefCounted for intrusive ones,
     // so every implementation benchmarks the same members.
+    template <typename>
     struct NoRoot
     {
     };
 
-    template <size_t N, typename Root>
-    struct Payload : Root
+    template <size_t N, typename I>
+    struct Payload final : I::template Root<Payload<N, I>>
     {
         Payload() noexcept { data[0] = 1; }
         unsigned char data[N];
     };
 
-    template <typename Root>
-    struct Base : Root
+    template <typename I>
+    struct Base : I::template Root<Base<I>>
     {
         virtual ~Base() = default;
         virtual int F() const noexcept { return 1; }
         int b = 0;
     };
 
-    template <typename Root>
-    struct Derived : Base<Root>
+    template <typename I>
+    struct Derived : Base<I>
     {
         int F() const noexcept override { return 2; }
         int d = 0;
@@ -201,7 +202,9 @@ namespace
     struct StdMakeShared
     {
         static constexpr const char* Key = "std_make_shared";
-        using Root                       = NoRoot;
+
+        template <typename T>
+        using Root = NoRoot<T>;
 
         template <typename T>
         using Ptr = std::shared_ptr<T>;
@@ -237,7 +240,9 @@ namespace
     struct StdSharedNew
     {
         static constexpr const char* Key = "std_shared_new";
-        using Root                       = NoRoot;
+
+        template <typename T>
+        using Root = NoRoot<T>;
 
         template <typename T>
         using Ptr = std::shared_ptr<T>;
@@ -273,7 +278,9 @@ namespace
     struct IlmCreateRef
     {
         static constexpr const char* Key = "ilm_CreateRef";
-        using Root                       = NoRoot;
+
+        template <typename T>
+        using Root = NoRoot<T>;
 
         template <typename T>
         using Ptr = ilm::Ref<T>;
@@ -309,7 +316,9 @@ namespace
     struct IlmRefNew
     {
         static constexpr const char* Key = "ilm_Ref_new";
-        using Root                       = NoRoot;
+
+        template <typename T>
+        using Root = NoRoot<T>;
 
         template <typename T>
         using Ptr = ilm::Ref<T>;
@@ -345,7 +354,9 @@ namespace
     struct IlmIntrRef
     {
         static constexpr const char* Key = "ilm_intr_Ref";
-        using Root                       = ilm::intr::RefCounted;
+
+        template <typename T>
+        using Root = ilm::intr::RefCounted<T>;
 
         template <typename T>
         using Ptr = ilm::intr::Ref<T>;
@@ -537,7 +548,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T       = Payload<N, typename I::Root>;
+                              using T       = Payload<N, I>;
                               const auto t0 = Clock::now();
                               for (uint64_t i = 0; i < iters; ++i)
                               {
@@ -573,7 +584,7 @@ namespace
                           static_cast<double>(kBatch),
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<N, typename I::Root>;
+                              using T = Payload<N, I>;
                               using P = typename I::template Ptr<T>;
                               std::vector<P> v;
                               v.reserve(kBatch);
@@ -612,7 +623,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<64, typename I::Root>;
+                              using T = Payload<64, I>;
                               auto p  = I::template Create<T>();
                               DoNotOptimize(p);
 
@@ -647,7 +658,7 @@ namespace
                           2.0,
                           [](uint64_t iters) -> double
                           {
-                              using T  = Payload<64, typename I::Root>;
+                              using T  = Payload<64, I>;
                               auto s1  = I::template Create<T>();
                               auto s2  = I::template Create<T>();
                               auto cur = s1;
@@ -688,7 +699,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<64, typename I::Root>;
+                              using T = Payload<64, I>;
                               using P = typename I::template Ptr<T>;
                               P a     = I::template Create<T>();
                               DoNotOptimize(a);
@@ -726,7 +737,7 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              using T = Payload<64, typename I::Root>;
+                              using T = Payload<64, I>;
                               auto p  = I::template Create<T>();
                               DoNotOptimize(p);
                               uint64_t sum = 0;
@@ -764,13 +775,13 @@ namespace
                           1.0,
                           [](uint64_t iters) -> double
                           {
-                              auto d = I::template Create<Derived<typename I::Root>>();
+                              auto d = I::template Create<Derived<I>>();
                               DoNotOptimize(d);
 
                               const auto t0 = Clock::now();
                               for (uint64_t i = 0; i < iters; ++i)
                               {
-                                  typename I::template Ptr<Base<typename I::Root>> b = d;
+                                  typename I::template Ptr<Base<I>> b = d;
                                   DoNotOptimize(b);
                               }
                               return ElapsedNs(t0, Clock::now());
@@ -800,7 +811,7 @@ namespace
                               1.0,
                               [](uint64_t iters) -> double
                               {
-                                  using T = Payload<64, typename I::Root>;
+                                  using T = Payload<64, I>;
                                   auto p  = I::template Create<T>();
                                   DoNotOptimize(p);
 
@@ -838,7 +849,7 @@ namespace
                               1.0,
                               [](uint64_t iters) -> double
                               {
-                                  using T = Payload<64, typename I::Root>;
+                                  using T = Payload<64, I>;
                                   auto p  = I::template Create<T>();
                                   auto w  = I::template MakeWeak<T>(p);
                                   DoNotOptimize(p);
@@ -878,7 +889,7 @@ namespace
                               1.0,
                               [](uint64_t iters) -> double
                               {
-                                  using T = Payload<64, typename I::Root>;
+                                  using T = Payload<64, I>;
                                   auto p  = I::template Create<T>();
                                   auto w  = I::template MakeWeak<T>(p);
                                   I::template Reset<T>(p);
@@ -915,7 +926,7 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                using T = Payload<64, typename I::Root>;
+                using T = Payload<64, I>;
                 using P = typename I::template Ptr<T>;
 
                 auto v = std::make_shared<std::vector<P>>();
@@ -954,7 +965,7 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                using T = Payload<64, typename I::Root>;
+                using T = Payload<64, I>;
                 using P = typename I::template Ptr<T>;
 
                 auto v = std::make_shared<std::vector<P>>();
@@ -999,7 +1010,7 @@ namespace
     template <typename I>
     double ContendedCopy(unsigned threads, uint64_t iters)
     {
-        using T = Payload<64, typename I::Root>;
+        using T = Payload<64, I>;
         using P = typename I::template Ptr<T>;
 
         P shared = I::template Create<T>();
@@ -1070,7 +1081,7 @@ namespace
             [&](auto tag)
             {
                 using I = typename decltype(tag)::type;
-                using T = Payload<N, typename I::Root>;
+                using T = Payload<N, I>;
                 using P = typename I::template Ptr<T>;
 
                 AllocTracker::Reset();
@@ -1201,7 +1212,7 @@ namespace
         f << "],\n";
         f << "  \"sizeof\": { \"ilm_Ref\": " << sizeof(ilm::Ref<int>)
           << ", \"std_shared_ptr\": " << sizeof(std::shared_ptr<int>)
-          << ", \"ilm_intr_Ref\": " << sizeof(ilm::intr::Ref<ilm::intr::RefCounted>) << " }\n";
+          << ", \"ilm_intr_Ref\": " << sizeof(ilm::intr::Ref<int>) << " }\n";
         f << "}\n";
     }
 
@@ -1303,7 +1314,7 @@ int main(int argc, char** argv)
         cfg.repeats,
         cfg.minTimeMs,
         sizeof(ilm::Ref<int>),
-        sizeof(ilm::intr::Ref<ilm::intr::RefCounted>),
+        sizeof(ilm::intr::Ref<int>),
         sizeof(std::shared_ptr<int>)
     );
     std::fprintf(

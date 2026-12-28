@@ -71,8 +71,12 @@ namespace ilm
 
     namespace intr
     {
-        ILM_EXPORT class RefCounted;
-    }
+        ILM_EXPORT template <typename Derived>
+        class RefCounted;
+
+        ILM_EXPORT template <typename T>
+        class Ref;
+    }  // namespace intr
 
     // Contains internal implementation details.
     namespace detail
@@ -123,9 +127,10 @@ namespace ilm
         template <typename T>
         concept RefLike = IsRefLike<T>;
 
-        // T inherits from ilm::RefCounted.
+        // T statically-inherits from ilm::intr::RefCounted.
         template <typename T>
-        concept IntrusivelyCountable = std::derived_from<T, intr::RefCounted>;
+        concept IntrusivelyCountable = requires { typename T::RefCountedType; }
+                                       && std::derived_from<T, intr::RefCounted<typename T::RefCountedType>>;
 
         // Base class for the control block used by RefLike pointers.
         // All strong owners collectively hold one weak count, so only one thread can delete the block.
@@ -754,31 +759,39 @@ namespace ilm
 
     namespace intr
     {
-        // Base class that enables a type to be intrusively-reference counted.
-        // TODO(Adam): We can template this out and use CRTP without actually using T here?
-        ILM_EXPORT class RefCounted
+        // CRTP base class that enables a type to be intrusively-reference counted.
+        ILM_EXPORT template <typename Derived>
+        class RefCounted
         {
         public:
+            using RefCountedType = Derived;
+
             // TODO(Adam): Rename to IncRef
             void AddRef() noexcept { m_RefCount.fetch_add(1, std::memory_order_relaxed); }
 
             void Release() noexcept
             {
                 if (m_RefCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
-                    delete this;
+                {
+                    static_assert(
+                        std::is_final_v<RefCountedType> || std::has_virtual_destructor_v<RefCountedType>,
+                        "The derived class must be marked `final` or implement a virtual destructor!"
+                    );
+                    delete static_cast<RefCountedType*>(this);
+                }
             }
 
             uint32_t RefCount() const noexcept { return m_RefCount.load(std::memory_order_acquire); }
 
         protected:
             constexpr RefCounted() = default;
-            virtual ~RefCounted()  = default;
+            ~RefCounted()          = default;
 
         private:
             std::atomic<uint32_t> m_RefCount = 0;
         };
 
-        ILM_EXPORT template <detail::IntrusivelyCountable T>
+        ILM_EXPORT template <typename T>
         class Ref
         {
         public:
@@ -870,7 +883,7 @@ namespace ilm
 
             constexpr void Reset() noexcept { Reset(static_cast<T*>(nullptr)); }
 
-            uint32_t RefCount() const noexcept { return m_Ptr->RefCount(); }
+            uint32_t RefCount() const noexcept { return m_Ptr ? m_Ptr->RefCount() : 0; }
 
             constexpr bool Unique() const noexcept { return RefCount() == 1; }
 
@@ -896,18 +909,17 @@ namespace ilm
             template <detail::IntrusivelyCountable T2>
             constexpr void ConstructFromRaw(T2* ptr) noexcept
             {
-                if (ptr)
-                {
-                    m_Ptr = ptr;
+                m_Ptr = static_cast<T*>(ptr);
+                if (m_Ptr)
                     m_Ptr->AddRef();
-                }
             }
 
             template <detail::IntrusivelyCountable T2>
             constexpr void CopyConstructFrom(const Ref<T2>& ref) noexcept
             {
                 m_Ptr = static_cast<T*>(ref.m_Ptr);
-                m_Ptr->AddRef();
+                if (m_Ptr)
+                    m_Ptr->AddRef();
             }
 
             template <detail::IntrusivelyCountable T2>
@@ -920,13 +932,14 @@ namespace ilm
         private:
             T* m_Ptr = nullptr;
 
-            template <detail::IntrusivelyCountable T2>
+            template <typename T2>
             friend class Ref;
         };
 
-        ILM_EXPORT template <detail::NonArray T, typename... Args>
+        ILM_EXPORT template <typename T, typename... Args>
+            requires detail::NonArray<T> && detail::IntrusivelyCountable<T>
         [[nodiscard("Discarding a Ref leaks the resource!")]]
-        constexpr Ref<T> CreateRef(Args&&... args) noexcept
+        constexpr Ref<T> CreateRef(Args&&... args)
         {
             return Ref<T>(new T(std::forward<Args>(args)...));
         }

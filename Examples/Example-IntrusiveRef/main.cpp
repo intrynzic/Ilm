@@ -5,7 +5,7 @@ using namespace ilm;
 #include <print>
 
 
-class ExampleClass : public intr::RefCounted
+class ExampleClass final : public intr::RefCounted<ExampleClass>
 {
 public:
     constexpr ExampleClass(float f1, float f2, int64_t i1) noexcept
@@ -27,7 +27,7 @@ private:
     int64_t m_I1;
 };
 
-class BaseClass : public intr::RefCounted
+class BaseClass : public intr::RefCounted<BaseClass>
 {
 public:
     constexpr BaseClass(int number) noexcept

@@ -38,8 +38,9 @@ ctest --preset clang-asan-ubsan -C Debug
 - `Unit/ScopeTests.cpp`: unique ownership, move, reset, release, destruction, alignment, and conversion.
 - `Unit/RefTests.cpp`: strong ownership, reference counts, aliasing, conversions, release, and exception safety.
 - `Unit/WeakRefTests.cpp`: weak ownership, locking, expiration, and conversions.
+- `Unit/IntrRefTests.cpp`: `intr::Ref` / `intr::RefCounted` ownership, conversions and concurrent release.
 - `Unit/CastUtilityTests.cpp`: cast helpers, `UnsafeRef`, comparisons, hashing, and stream output.
-- `CompileFail/`: individual translation units expected to be rejected.
+- `CompileFail/`: individual translation units expected to be rejected. `Intr*.cpp` covers the `intr` namespace.
 - `compile_fail_tests.py`: negative compilation runner.
 
 See [TESTING_PLAN.md](TESTING_PLAN.md).

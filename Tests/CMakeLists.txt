@@ -32,6 +32,7 @@ ilm_add_program(
     Unit/RefTests.cpp
     Unit/WeakRefTests.cpp
     Unit/CastUtilityTests.cpp
+    Unit/IntrRefTests.cpp
 )
 target_include_directories(
     IlmUnitTests

@@ -1,14 +1,14 @@
 # Ilm Unit Testing Plan
 
-## 1. Goals
+## Goals
 
 Validate the public behaviour of Ilm's C++23 single-header lifetime-management API. The suite targets ownership transfer, destruction, reference-count transitions, weak-reference expiration, conversions, compile-time contracts, and utility operators. It is not a benchmark; performance work remains in `Benchmarks/`.
 
 ---
 
-## 2. Test layers
+## Test layers
 
-### 2.1 Compile-time contract tests
+### Compile-time contract tests
 
 Use `static_assert`, type traits, concepts, and `requires` expressions. Compile-time coverage includes:
 
@@ -18,10 +18,11 @@ Use `static_assert`, type traits, concepts, and `requires` expressions. Compile-
 - Public API expression availability and result types.
 - Constant evaluation of supported default/null states and operations.
 - `noexcept` only where explicitly promised by the declarations.
+- `AutoRef` selection.
 
 Do not assume every function declared `constexpr` is usable with non-null resources in constant evaluation. Allocation, atomics, and type-erased deleters constrain what can be evaluated. The tests exercise the valid constexpr subset rather than asserting impossible behaviour.
 
-### 2.2 Runtime unit tests
+### Runtime unit tests
 
 GoogleTest tests observable behaviour and uses lifetime counters instead of inspecting private implementation layout.
 
@@ -54,6 +55,15 @@ GoogleTest tests observable behaviour and uses lifetime counters instead of insp
 - Assignment, reset, derived conversion, and const conversion.
 - Control-block metadata lifetime while weak handles remain.
 
+#### intr::Ref and intr::RefCounted
+
+- Empty-handle safety (copy, move, reset, `RefCount`, `Unique`).
+- Factory and raw-pointer construction sharing one intrusive count.
+- Copy/move/assignment/self-assignment, reset and swap.
+- Exactly-once destruction, including derived-to-base with multiple inheritance.
+- Over-aligned objects and throwing constructors.
+- Concurrent copies with the final release on a worker thread (meaningful under TSan).
+
 #### UnsafeRef and casts
 
 - `UnsafeRefCast` non-owning view semantics.
@@ -67,7 +77,7 @@ GoogleTest tests observable behaviour and uses lifetime counters instead of insp
 - `std::hash` specializations.
 - Stream insertion.
 
-### 2.3 Compile-fail tests
+### Compile-fail tests
 
 Each negative case is a separate translation unit. The initial cases reject:
 
@@ -76,16 +86,21 @@ Each negative case is a separate translation unit. The initial cases reject:
 - Invalid base-to-derived `Ref` construction.
 - Assignment of a `Ref` into `UnsafeRef`.
 - Dereferencing `Ref<void>`.
+- `intr::CreateRef` with a type that is not intrusively-countable.
+- A non-`final` counted type without a virtual destructor.
+- Invalid base-to-derived `intr::Ref` conversion.
+- Implicit raw-pointer to `intr::Ref` conversion.
+- Deleting a counted object through `RefCounted<T>*`.
 
 The runner currently checks only whether compilation fails. This can misclassify unrelated compiler errors as expected rejection, so each source must remain minimal and the positive unit-test target must compile first. A future refinement should match diagnostic fragments per compiler.
 
-### 2.4. Sanitizers
+### Sanitizers
 
 ASan detects use-after-free, double-free, and out-of-bounds errors. UBSan detects selected undefined-behaviour classes. They supplement explicit lifetime counters. TSan is separate and should be added with real concurrency tests, not merely because the implementation contains atomics.
 
 ---
 
-## 3. Coverage matrix
+## Coverage matrix
 
 | Area | Compile-time | Runtime | Compile-fail |
 | --- | ---: | ---: | ---: |
@@ -93,13 +108,16 @@ ASan detects use-after-free, double-free, and out-of-bounds errors. UBSan detect
 | Ref | Yes | Yes | Yes |
 | WeakRef | Yes | Yes | - |
 | UnsafeRef | API/type checks | Yes | Yes |
+| intr::Ref / RefCounted | Yes | Yes | Yes |
 | Cast helpers | Conversion checks | Yes | Invalid conversion |
 | Factories | - | Yes | Array rejection |
 | Comparisons | Expression checks | Yes | - |
 | Hashing/streaming | - | Yes | - |
 | Exception behaviour | - | Yes | - |
 
-## 4. Lifetime instrumentation
+---
+
+## Lifetime instrumentation
 
 `Unit/TestSupport.hpp` supplies:
 
@@ -109,42 +127,14 @@ ASan detects use-after-free, double-free, and out-of-bounds errors. UBSan detect
 
 Reset counters before each scenario and assert exact destruction counts. Avoid sharing mutable counters between concurrently executing tests. GoogleTest runs serially unless parallel execution is explicitly introduced.
 
-## 5. CI strategy
-
-Run on every pull request targeting `master` and every push to `master`:
-
-| OS | Compiler | Configuration |
-| --- | --- | --- |
-| Ubuntu 24.04 | GCC 15 | Debug |
-| Ubuntu 24.04 | Clang 21 | Debug |
-| Ubuntu 24.04 | GCC 15 | Release |
-| Windows 2025 | MSVC | Debug |
-| Windows 2025 | MSVC | Release |
-
-Run ASan + UBSan as a separate Ubuntu/Clang Debug job. ThreadSanitizer is a separate future job because it is incompatible with ASan and requires dedicated concurrency tests.
-
-## 6. Planned extensions
-
-1. Concurrent independent `Ref` copies and `WeakRef::Lock` stress tests, with ThreadSanitizer.
-2. High-iteration randomized state-machine tests for strong/weak count transitions.
-3. Module-interface compilation tests for `Ilm.ixx` and `ILM_BUILD_MODULE`.
-4. More aliasing/cast cases, including multiple inheritance and null alias pointers.
-5. Additional compiler versions and standard-library implementations.
-6. Allocation-failure injection if allocator customization is introduced.
-
 ---
 
-## 7. Semantics exposed by the current implementation
+## Semantics exposed by the current implementation
 
 The tests intentionally record the following current behaviours. These should be reviewed as API design decisions rather than assumed to be ideal:
 
-- `WeakRef::operator bool()` is defined as `!Expired()`, matching the conventional smart-handle interpretation that a live weak reference is truthy and an expired one is false.
 - `WeakRef::Raw()` exposes its stored pointer. After expiration, callers must not dereference it. `Lock()` is the safe access path and returns an empty `Ref` when expired.
-- An aliasing `Ref` can have a null stored pointer while still retaining a strong reference to the owner's control block. The control block therefore needs the original allocation pointer separately from the exposed/aliased pointer.
-- An rvalue `DynamicRefCast` that fails leaves the source `Ref` unchanged. Moving ownership into a null alias on failure would lose the only pointer capable of deleting the allocation.
-- `Ref::Release()` returns the raw pointer and relinquishes the handle's strong ownership without deleting the object. The caller becomes responsible for deletion.
 - `UnsafeRef` does not automatically increment/decrement ownership. Its manual operations are intentionally unsafe and tests constrain their use to controlled scenarios.
-- `Scope` and `Ref` preserve the original allocation pointer alongside the exposed pointer. This is necessary when a derived object is viewed through a base subobject, particularly with multiple inheritance.
 - Array types are explicitly unsupported by `CreateScope` and `CreateRef`.
 
 If the intended API contract differs, update implementation and tests together. The test suite must not silently redefine the library's semantics.

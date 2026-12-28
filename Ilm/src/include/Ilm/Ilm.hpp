@@ -883,7 +883,7 @@ namespace ilm
 
             constexpr void Reset() noexcept { Reset(static_cast<T*>(nullptr)); }
 
-            uint32_t RefCount() const noexcept { return m_Ptr ? m_Ptr->RefCount() : 0; }
+            constexpr uint32_t RefCount() const noexcept { return m_Ptr ? m_Ptr->RefCount() : 0; }
 
             constexpr bool Unique() const noexcept { return RefCount() == 1; }
 

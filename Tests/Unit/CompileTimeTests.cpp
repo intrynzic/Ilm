@@ -118,3 +118,78 @@ namespace
     static_assert(!noexcept(CreateScope<int>(1)));
     static_assert(!noexcept(CreateRef<int>(1)));
 }  // namespace
+
+
+// intr namespace
+namespace
+{
+    namespace intr = ilm::intr;
+
+    struct Counted final : intr::RefCounted<Counted>
+    {
+    };
+
+    struct CountedBase : intr::RefCounted<CountedBase>
+    {
+        virtual ~CountedBase() = default;
+    };
+
+    struct CountedDerived final : CountedBase
+    {
+    };
+
+    struct SelfReferential final : intr::RefCounted<SelfReferential>
+    {
+        // Ref must accept an incomplete type here.
+        intr::Ref<SelfReferential> Next;
+    };
+
+    // Concept checks
+    static_assert(ilm::detail::IntrusivelyCountable<Counted>);
+    static_assert(ilm::detail::IntrusivelyCountable<CountedDerived>);
+    static_assert(!ilm::detail::IntrusivelyCountable<int>);
+    static_assert(!ilm::detail::IntrusivelyCountable<Base>);
+
+    // intr::Ref
+    static_assert(sizeof(intr::Ref<Counted>) == sizeof(void*));
+    static_assert(!std::is_polymorphic_v<Counted>);
+    static_assert(!std::is_destructible_v<intr::RefCounted<Counted>>);
+    static_assert(std::is_constructible_v<intr::Ref<CountedBase>, const intr::Ref<CountedDerived>&>);
+    static_assert(!std::is_constructible_v<intr::Ref<CountedDerived>, const intr::Ref<CountedBase>&>);
+    static_assert(!std::is_constructible_v<Ref<Counted>, const intr::Ref<Counted>&>);
+    static_assert(!std::is_constructible_v<intr::Ref<Counted>, const Ref<Counted>&>);
+    static_assert(!std::is_copy_constructible_v<Counted>);
+    static_assert(!std::is_copy_assignable_v<Counted>);
+    static_assert(std::is_nothrow_copy_constructible_v<intr::Ref<Counted>>);
+    static_assert(std::is_nothrow_move_constructible_v<intr::Ref<Counted>>);
+    static_assert(std::is_nothrow_move_assignable_v<intr::Ref<Counted>>);
+    static_assert(!std::is_convertible_v<Counted*, intr::Ref<Counted>>);
+    static_assert(requires(intr::Ref<int>& p) {
+        p.Raw();
+        p.Valid();
+        p.RefCount();
+        p.Unique();
+        p.Reset();
+    });
+    static_assert(std::same_as<decltype(std::declval<intr::Ref<Counted>&>().Raw()), Counted*>);
+    static_assert(std::same_as<decltype(*std::declval<intr::Ref<Counted>&>()), Counted&>);
+    static_assert(noexcept(std::declval<intr::Ref<Counted>&>().Reset(std::declval<Counted*>())));
+    static_assert(noexcept(std::declval<intr::Ref<Counted>&>().Reset()));
+    static_assert( // intr::Ref null state
+        []() consteval -> bool
+        {
+            intr::Ref<Counted> a;
+            intr::Ref<Counted> b(nullptr);
+            a.Reset();
+            return !a && !b && a.RefCount() == 0;
+        }()
+    );
+
+    // Create functions
+    static_assert(!noexcept(intr::CreateRef<Counted>()));
+
+    // AutoRef
+    static_assert(std::same_as<ilm::AutoRef<Counted>, intr::Ref<Counted>>);
+    static_assert(std::same_as<ilm::AutoRef<CountedDerived>, intr::Ref<CountedDerived>>);
+    static_assert(std::same_as<ilm::AutoRef<int>, ilm::Ref<int>>);
+}  // namespace

@@ -1,11 +1,14 @@
 #include "TestSupport.hpp"
 #include <Ilm/Ilm.hpp>
 #include <gtest/gtest.h>
-#include <functional>
+#include <compare>
 #include <sstream>
+#include <type_traits>
 #include <unordered_set>
 #include <utility>
 
+
+// ----------------------------- Control-block Ref -----------------------------
 
 TEST(RefCasts, StaticAndDynamicCasts)
 {
@@ -88,3 +91,76 @@ TEST(Handles, ComparisonsHashAndStream)
     expected << a.Raw();
     EXPECT_EQ(actual.str(), expected.str());
 }
+
+// ----------------------------- Intrusive Ref -----------------------------
+
+namespace
+{
+    using namespace ilm;
+
+    TEST(IntrRefCasts, StaticAndDynamicCasts)
+    {
+        auto derived = intr::CreateRef<test::IntrusiveDerived>();
+        auto base    = StaticRefCast<test::IntrusiveBase>(derived);
+        EXPECT_EQ(derived.RefCount(), 2U);
+
+        auto moved = StaticRefCast<test::IntrusiveDerived>(std::move(derived));
+        EXPECT_EQ(derived.Raw(), nullptr);
+        EXPECT_EQ(moved.RefCount(), 2U);
+
+        intr::Ref<test::IntrusiveBase> polymorphic = intr::CreateRef<test::IntrusiveDerived>();
+        auto down                                  = DynamicRefCast<test::IntrusiveDerived>(polymorphic);
+        ASSERT_TRUE(down);
+        EXPECT_EQ(down->DerivedValue, 29);
+    }
+
+    TEST(IntrRefCasts, DynamicFailureIsNullAliasingOwner)
+    {
+        intr::Ref<test::IntrusiveBase> source = intr::CreateRef<test::IntrusiveOther>();
+        auto failed                           = DynamicRefCast<test::IntrusiveDerived>(source);
+        EXPECT_FALSE(failed.Valid());
+        EXPECT_EQ(source.RefCount(), 1U);
+
+        intr::Ref<test::IntrusiveBase> moveSource = intr::CreateRef<test::IntrusiveOther>();
+        auto* original                            = moveSource.Raw();
+        auto failedMove                           = DynamicRefCast<test::IntrusiveDerived>(std::move(moveSource));
+        EXPECT_EQ(moveSource.Raw(), original);
+        EXPECT_TRUE(moveSource);
+        EXPECT_FALSE(failedMove);
+        EXPECT_EQ(moveSource.RefCount(), 1U);
+    }
+
+    TEST(IntrRefCasts, ReinterpretAndConstCast)
+    {
+        auto value         = intr::CreateRef<test::IntrusiveDerived>();
+        auto reinterpreted = ReinterpretRefCast<test::IntrusiveBase>(value);
+        EXPECT_EQ(value.RefCount(), 2U);
+
+        // TODO(Adam): The const stuff must be fixed! This doesn't compile at the moment.
+        // intr::Ref<const test::IntrusiveDerived> constValue = value;
+        // auto mutableValue                                  = ConstRefCast<test::IntrusiveDerived>(constValue);
+        // EXPECT_EQ(mutableValue.Raw(), value.Raw());
+    }
+
+    TEST(IntrHandles, ComparisonsHashAndStream)
+    {
+        auto a = intr::CreateRef<test::IntrusiveOther>(1);
+        auto b = a;
+        auto c = intr::CreateRef<test::IntrusiveOther>(2);
+        EXPECT_TRUE(a == b);
+        EXPECT_FALSE(a == c);
+        EXPECT_TRUE(a == a.Raw());
+        EXPECT_FALSE(a == nullptr);
+        EXPECT_EQ(a <=> b, std::strong_ordering::equal);
+
+        EXPECT_EQ(std::hash<intr::Ref<test::IntrusiveOther>>{}(a), std::hash<test::IntrusiveOther*>{}(a.Raw()));
+        std::unordered_set<intr::Ref<test::IntrusiveOther>> set;
+        set.insert(a);
+        EXPECT_EQ(set.size(), 1U);
+
+        std::ostringstream actual, expected;
+        actual << a;
+        expected << a.Raw();
+        EXPECT_EQ(actual.str(), expected.str());
+    }
+}  // namespace

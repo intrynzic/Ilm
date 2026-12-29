@@ -1,6 +1,7 @@
 #include "TestSupport.hpp"
-#include <gtest/gtest.h>
 #include <Ilm/Ilm.hpp>
+#include <gtest/gtest.h>
+#include <memory>
 #include <utility>
 
 

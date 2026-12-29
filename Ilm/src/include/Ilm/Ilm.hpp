@@ -105,6 +105,22 @@ namespace ilm
         constexpr bool IsSafeToDeleteAs = std::is_same_v<std::remove_cv_t<T>, std::remove_cv_t<T2>>
                                           || std::has_virtual_destructor_v<T>;
 
+        // Base case template for checking if a type is an instantiation of Ref or intr::Ref.
+        template <typename T>
+        constexpr bool IsStronglyCounted = false;
+
+        // Ref<T> is strongly refcounted.
+        template <typename T>
+        constexpr bool IsStronglyCounted<Ref<T>> = true;
+
+        // intr::Ref<T> is strongly refcounted.
+        template <typename T>
+        constexpr bool IsStronglyCounted<intr::Ref<T>> = true;
+
+        // T is wrapped into an instantiation of a strongly refcounted type.
+        template <typename T>
+        concept StronglyCounted = IsStronglyCounted<T>;
+
         // Base case template for checking if a type is an instantiation of Ref/intr::Ref/WeakRef.
         template <typename T>
         constexpr bool IsRefLike = false;
@@ -843,8 +859,21 @@ namespace ilm
                 this->ConstructFromRaw(ptr);
             }
 
-            // TODO(Adam): Alias constructor.
-            // TODO(Adam): Move-Alias constructor.
+            template <detail::IntrusivelyCountable T2, detail::IntrusivelyCountable T3>
+            constexpr Ref(T2* newPtr, const Ref<T3>& owner) noexcept
+            {
+                m_Ptr = static_cast<T*>(newPtr);
+
+                if (owner.m_Ptr)
+                    owner.m_Ptr->AddRef();
+            }
+
+            template <detail::IntrusivelyCountable T2, detail::IntrusivelyCountable T3>
+            constexpr Ref(T2* newPtr, Ref<T3>&& owner) noexcept
+            {
+                m_Ptr       = static_cast<T*>(newPtr);
+                owner.m_Ptr = nullptr;
+            }
 
             template <detail::PtrConvertibleTo<T> T2>
             constexpr Ref(const Ref<T2>& ref) noexcept
@@ -985,6 +1014,7 @@ namespace ilm
         }
     }  // namespace intr
 
+    // Deduces ilm::Ref or ilm::intr::Ref based off the template type.
     ILM_EXPORT template <typename T>
     using AutoRef = std::conditional_t<detail::IntrusivelyCountable<T>, intr::Ref<T>, Ref<T>>;
 
@@ -1052,73 +1082,73 @@ namespace ilm
     }
 
     // Static cast and copy
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> StaticRefCast(const Ref<T>& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> StaticRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = static_cast<Wanted*>(ref.Raw());
-        return Ref<Wanted>(ptr, ref);
+        return AutoRef<Wanted>(ptr, ref);
     }
 
     // Static cast and move
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> StaticRefCast(Ref<T>&& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> StaticRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = static_cast<Wanted*>(ref.Raw());
-        return Ref<Wanted>(ptr, std::move(ref));
+        return AutoRef<Wanted>(ptr, std::move(ref));
     }
 
     // Dynamic cast and copy
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> DynamicRefCast(const Ref<T>& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> DynamicRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = dynamic_cast<Wanted*>(ref.Raw());
         if (!ptr)
             return nullptr;  // Failed cast: ref keeps ownership.
 
-        return Ref<Wanted>(ptr, ref);
+        return AutoRef<Wanted>(ptr, ref);
     }
 
     // Dynamic cast and move
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> DynamicRefCast(Ref<T>&& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> DynamicRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = dynamic_cast<Wanted*>(ref.Raw());
         if (!ptr)
             return nullptr;  // Failed cast: ref keeps ownership.
 
-        return Ref<Wanted>(ptr, std::move(ref));
+        return AutoRef<Wanted>(ptr, std::move(ref));
     }
 
     // Reinterpret cast and copy
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> ReinterpretRefCast(const Ref<T>& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> ReinterpretRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = reinterpret_cast<Wanted*>(ref.Raw());
-        return Ref<Wanted>(ptr, ref);
+        return AutoRef<Wanted>(ptr, ref);
     }
 
     // Reinterpret cast and move
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> ReinterpretRefCast(Ref<T>&& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> ReinterpretRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = reinterpret_cast<Wanted*>(ref.Raw());
-        return Ref<Wanted>(ptr, std::move(ref));
+        return AutoRef<Wanted>(ptr, std::move(ref));
     }
 
     // Const cast and copy
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> ConstRefCast(const Ref<T>& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> ConstRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = const_cast<Wanted*>(ref.Raw());
-        return Ref<Wanted>(ptr, ref);
+        return AutoRef<Wanted>(ptr, ref);
     }
 
     // Const cast and move
-    ILM_EXPORT template <typename Wanted, typename T>
-    [[nodiscard]] Ref<Wanted> ConstRefCast(Ref<T>&& ref) noexcept
+    ILM_EXPORT template <typename Wanted, detail::StronglyCounted Ptr>
+    [[nodiscard]] AutoRef<Wanted> ConstRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = const_cast<Wanted*>(ref.Raw());
-        return Ref<Wanted>(ptr, std::move(ref));
+        return AutoRef<Wanted>(ptr, std::move(ref));
     }
 
     ILM_EXPORT template <typename T>
@@ -1234,49 +1264,49 @@ namespace ilm
         return ostream << static_cast<const void*>(ptr.Raw());
     }
 
-    // Stream << Ref/WeakRef
+    // Stream << Ref/intr::Ref/WeakRef
     ILM_EXPORT template <typename CharT, typename Traits, detail::RefLike PtrT>
     std::basic_ostream<CharT, Traits>& operator<<(std::basic_ostream<CharT, Traits>& ostream, const PtrT& ptr)
     {
         return ostream << static_cast<const void*>(ptr.Raw());
     }
 
-    // Ref/WeakRef <-> Ref/WeakRef
+    // Ref/intr::Ref/WeakRef <-> Ref/intr::Ref/WeakRef
     ILM_EXPORT template <detail::RefLike Lhs, detail::RefLike Rhs>
     [[nodiscard]] constexpr bool operator==(const Lhs& left, const Rhs& right) noexcept
     {
         return left.Raw() == right.Raw();
     }
 
-    // Ref/WeakRef <=> Ref/WeakRef
+    // Ref/intr::Ref/WeakRef <=> Ref/intr::Ref/WeakRef
     ILM_EXPORT template <detail::RefLike Lhs, detail::RefLike Rhs>
     [[nodiscard]] constexpr std::strong_ordering operator<=>(const Lhs& left, const Rhs& right) noexcept
     {
         return std::compare_three_way{}(left.Raw(), right.Raw());
     }
 
-    // Ref/WeakRef <-> Raw pointer
+    // Ref/intr::Ref/WeakRef <-> Raw pointer
     ILM_EXPORT template <detail::RefLike Lhs, typename T>
     [[nodiscard]] constexpr bool operator==(const Lhs& left, T* right) noexcept
     {
         return left.Raw() == right;
     }
 
-    // Ref/WeakRef <=> Raw pointer
+    // Ref/intr::Ref/WeakRef <=> Raw pointer
     ILM_EXPORT template <detail::RefLike Lhs, typename T>
     [[nodiscard]] constexpr std::strong_ordering operator<=>(const Lhs& left, T* right) noexcept
     {
         return std::compare_three_way{}(left.Raw(), right);
     }
 
-    // Ref/WeakRef <-> nullptr
+    // Ref/intr::Ref/WeakRef <-> nullptr
     ILM_EXPORT template <detail::RefLike Lhs>
     [[nodiscard]] constexpr bool operator==(const Lhs& left, std::nullptr_t) noexcept
     {
         return left.Raw() == nullptr;
     }
 
-    // Ref/WeakRef <=> nullptr
+    // Ref/intr::Ref/WeakRef <=> nullptr
     ILM_EXPORT template <detail::RefLike Lhs>
     [[nodiscard]] constexpr std::strong_ordering operator<=>(const Lhs& left, std::nullptr_t) noexcept
     {

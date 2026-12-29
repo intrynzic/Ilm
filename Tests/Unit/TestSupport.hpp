@@ -1,8 +1,8 @@
 #pragma once
+#include <Ilm/Ilm.hpp>
 #include <atomic>
 #include <cstdint>
 #include <stdexcept>
-#include <thread>
 
 
 namespace test
@@ -126,5 +126,29 @@ namespace test
     {
         Lifetime life;
         int member = 7;
+    };
+
+    struct IntrusiveBase : public ilm::intr::RefCounted<IntrusiveBase>
+    {
+        virtual ~IntrusiveBase() = default;
+        int Value                = 21;
+    };
+
+    struct IntrusiveDerived : public IntrusiveBase
+    {
+        ~IntrusiveDerived() = default;
+        int DerivedValue    = 29;
+    };
+
+    struct IntrusiveOther final : IntrusiveBase
+    {
+        constexpr IntrusiveOther(int value) noexcept
+            : OtherValue(value)
+        {
+        }
+
+        constexpr IntrusiveOther() = default;
+
+        int OtherValue = 47;
     };
 }  // namespace test

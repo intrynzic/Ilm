@@ -105,13 +105,17 @@ namespace ilm
         constexpr bool IsSafeToDeleteAs = std::is_same_v<std::remove_cv_t<T>, std::remove_cv_t<T2>>
                                           || std::has_virtual_destructor_v<T>;
 
-        // Base case template for checking if a type is an instantiation of Ref/WeakRef.
+        // Base case template for checking if a type is an instantiation of Ref/intr::Ref/WeakRef.
         template <typename T>
         constexpr bool IsRefLike = false;
 
         // Ref<T> is an instantiation of Ref.
         template <typename T>
         constexpr bool IsRefLike<Ref<T>> = true;
+
+        // intr::Ref<T> is an instantiation of intr::Ref.
+        template <typename T>
+        constexpr bool IsRefLike<intr::Ref<T>> = true;
 
         // WeakRef<T> is an instantiation of WeakRef which is RefLike.
         template <typename T>
@@ -125,7 +129,7 @@ namespace ilm
         // template <typename T>
         // constexpr bool IsRefLike<UnsafeRef<T>> = true;
 
-        // T is wrapped into an instantiation of Ref, WeakRef or UnsafeRef.
+        // T is wrapped into an instantiation of Ref, intr::Ref, WeakRef or UnsafeRef.
         template <typename T>
         concept RefLike = IsRefLike<T>;
 
@@ -981,7 +985,7 @@ namespace ilm
         }
     }  // namespace intr
 
-    template <typename T>
+    ILM_EXPORT template <typename T>
     using AutoRef = std::conditional_t<detail::IntrusivelyCountable<T>, intr::Ref<T>, Ref<T>>;
 
     // A non-owning view that grants temporary direct access to reference count
@@ -1278,6 +1282,14 @@ namespace ilm
     {
         return std::compare_three_way{}(left.Raw(), static_cast<decltype(left.Raw())>(nullptr));
     }
+
+    namespace intr
+    {
+        // Make the RefLike operators visible to ADL for intr::Ref.
+        ILM_EXPORT using ilm::operator<<;
+        ILM_EXPORT using ilm::operator==;
+        ILM_EXPORT using ilm::operator<=>;
+    }  // namespace intr
 }  // namespace ilm
 
 // std::hash specializations
@@ -1289,15 +1301,9 @@ namespace std
         size_t operator()(const ::ilm::Scope<T, D>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
     };
 
-    template <typename T>
-    struct hash<::ilm::Ref<T>>
+    template <ilm::detail::RefLike Ref>
+    struct hash<Ref>
     {
-        size_t operator()(const ::ilm::Ref<T>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
-    };
-
-    template <typename T>
-    struct hash<::ilm::WeakRef<T>>
-    {
-        size_t operator()(const ::ilm::WeakRef<T>& ptr) const noexcept { return hash<T*>{}(ptr.Raw()); }
+        size_t operator()(const Ref& ptr) const noexcept { return hash<decltype(ptr.Raw())>{}(ptr.Raw()); }
     };
 }  // namespace std

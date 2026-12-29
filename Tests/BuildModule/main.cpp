@@ -45,11 +45,32 @@ namespace
         }
     };
 
+    struct Node : ilm::intr::RefCounted<Node>
+    {
+        int value = 1;
+        Node() { ++g_alive; }
+        virtual ~Node() { --g_alive; }
+    };
+
+    struct NodeChild : Node
+    {
+    };
+
+    // Covers the `final` branch of the destructor requirement
+    struct Leaf final : ilm::intr::RefCounted<Leaf>
+    {
+        Leaf() { ++g_alive; }
+        ~Leaf() { --g_alive; }
+    };
+
     static_assert(!std::is_copy_constructible_v<ilm::Scope<int>>);
     static_assert(!std::is_copy_assignable_v<ilm::Scope<int>>);
     static_assert(!std::is_copy_constructible_v<ilm::Scope<int, CountingDeleter>>);
     static_assert(!std::is_copy_constructible_v<ilm::UnsafeRef<int>>);
     static_assert(!std::is_assignable_v<ilm::UnsafeRef<int>&, const ilm::Ref<int>&>);
+    static_assert(std::is_same_v<ilm::AutoRef<Node>, ilm::intr::Ref<Node>>);
+    static_assert(std::is_same_v<ilm::AutoRef<int>, ilm::Ref<int>>);
+    static_assert(!std::is_constructible_v<ilm::intr::Ref<NodeChild>, const ilm::intr::Ref<Node>&>);
 
     void TestDefaultDelete()
     {
@@ -235,6 +256,67 @@ namespace
         u.DecWeakRef();
     }
 
+    void TestIntrusiveRef()
+    {
+        ilm::intr::Ref<Node> empty;
+        ilm::intr::Ref<Node> null = nullptr;
+        Check(!empty && !null.Valid() && empty.RefCount() == 0);
+
+        ilm::intr::Ref<Node> raw(new Node);
+        auto a = ilm::intr::CreateRef<Node>();
+        Check(a.Unique() && a->value == 1 && (*a).value == 1);
+
+        ilm::intr::Ref<Node> copy  = a;
+        ilm::intr::Ref<Node> moved = std::move(copy);
+        Check(!copy && a.RefCount() == 2);
+        copy  = moved;
+        moved = std::move(copy);
+        a.Swap(raw);
+        a.Swap(raw);
+        moved.Reset(new Node);
+        moved.Reset();
+        moved = a;
+        moved = nullptr;
+        Check(a.Unique());
+
+        // The count lives in the object, so re-wrapping a raw pointer is safe
+        {
+            ilm::intr::Ref<Node> second(a.Raw());
+            Check(a.RefCount() == 2);
+        }
+        a->AddRef();
+        Check(a.RefCount() == 2);
+        a->Release();
+        Check(a.Unique());
+
+        // Derived -> Base conversions
+        auto child                     = ilm::intr::CreateRef<NodeChild>();
+        ilm::intr::Ref<Node> base      = child;
+        base                           = child;
+        ilm::intr::Ref<Node> movedBase = ilm::intr::Ref<NodeChild>(child);
+        movedBase                      = ilm::intr::Ref<NodeChild>(child);
+        Check(child.RefCount() == 3 && base == child && movedBase == child);
+
+        ilm::intr::Ref<Node> fromRaw(new NodeChild);
+        fromRaw.Reset(new NodeChild);
+
+        auto leaf = ilm::intr::CreateRef<Leaf>();
+        Check(leaf.Unique());
+
+        // Operators and hash
+        Node* p = a.Raw();
+        Check(a == p && p == a && a != empty);
+        Check((a <=> a) == 0 && (a <=> p) == 0);
+        Check(empty == nullptr && nullptr == empty && a != nullptr);
+        Check((empty <=> nullptr) == 0);
+
+        std::ostringstream actual, expected;
+        actual << a;
+        expected << p;
+        Check(actual.str() == expected.str());
+        Check(std::hash<ilm::intr::Ref<Node>>{}(a) == std::hash<Node*>{}(p));
+    }
+
     void TestOperatorsAndHash()
     {
         auto r              = ilm::CreateRef<int>(1);
@@ -268,6 +350,7 @@ int main()
     TestCasts();
     TestWeakRef();
     TestUnsafeRef();
+    TestIntrusiveRef();
     TestOperatorsAndHash();
     Check(g_alive == 0);
 

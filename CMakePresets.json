@@ -43,7 +43,7 @@
         },
         {
             "name": "clang",
-            "displayName": " Linux / macOS - Clang",
+            "displayName": " Linux - Clang 21",
             "inherits": "ninja-base",
             "cacheVariables": {
                 "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
@@ -51,24 +51,29 @@
                 "CMAKE_CXX_COMPILER": "clang++-21"
             },
             "condition": {
-                "type": "anyOf",
-                "conditions": [
-                    {
-                        "type": "equals",
-                        "lhs": "${hostSystemName}",
-                        "rhs": "Linux"
-                    },
-                    {
-                        "type": "equals",
-                        "lhs": "${hostSystemName}",
-                        "rhs": "Darwin"
-                    }
-                ]
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Linux"
+            }
+        },
+        {
+            "name": "appleclang",
+            "displayName": "macOS - AppleClang",
+            "inherits": "ninja-base",
+            "cacheVariables": {
+                "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
+                "CMAKE_C_COMPILER": "clang",
+                "CMAKE_CXX_COMPILER": "clang++"
+            },
+            "condition": {
+                "type": "equals",
+                "lhs": "${hostSystemName}",
+                "rhs": "Darwin"
             }
         },
         {
             "name": "clang-asan-ubsan",
-            "displayName": "Linux / macOS - Clang (ASan + UBSan)",
+            "displayName": "Linux - Clang 21 (ASan + UBSan)",
             "inherits": "clang",
             "cacheVariables": {
                 "ILM_SANITIZER": "address;undefined"
@@ -76,7 +81,7 @@
         },
         {
             "name": "clang-tsan",
-            "displayName": "Linux / macOS - Clang (TSan)",
+            "displayName": "Linux - Clang 21 (TSan)",
             "inherits": "clang",
             "cacheVariables": {
                 "ILM_SANITIZER": "thread"
@@ -84,7 +89,7 @@
         },
         {
             "name": "gcc",
-            "displayName": "Linux - GCC",
+            "displayName": "Linux - GCC 15",
             "inherits": "ninja-base",
             "cacheVariables": {
                 "CMAKE_C_COMPILER": "gcc-15",
@@ -127,6 +132,16 @@
         {
             "name": "clang-Release",
             "configurePreset": "clang",
+            "configuration": "Release"
+        },
+        {
+            "name": "appleclang-Debug",
+            "configurePreset": "appleclang",
+            "configuration": "Debug"
+        },
+        {
+            "name": "appleclang-Release",
+            "configurePreset": "appleclang",
             "configuration": "Release"
         },
         {
@@ -194,6 +209,22 @@
         {
             "name": "clang-Release",
             "configurePreset": "clang",
+            "configuration": "Release",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "appleclang-Debug",
+            "configurePreset": "appleclang",
+            "configuration": "Debug",
+            "output": {
+                "outputOnFailure": true
+            }
+        },
+        {
+            "name": "appleclang-Release",
+            "configurePreset": "appleclang",
             "configuration": "Release",
             "output": {
                 "outputOnFailure": true

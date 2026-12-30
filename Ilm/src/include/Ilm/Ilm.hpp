@@ -86,8 +86,14 @@ namespace ilm
     {
         // T statically-inherits from ilm::intr::RefCounted.
         template <typename T>
-        concept IntrusivelyCountable = requires { typename T::RefCountedType; }
-                                       && std::derived_from<T, intr::RefCounted<typename T::RefCountedType>>;
+        concept IntrusivelyCountable =
+            requires(T& ref) {
+                typename T::RefCountedType;
+                ref.AddRef();
+                ref.Release();
+                ref.RefCount();
+            } && std::derived_from<T, typename T::RefCountedType>
+            && std::derived_from<T, intr::RefCounted<typename T::RefCountedType>>;
     }  // namespace detail
 
     // Deduces ilm::Ref or ilm::intr::Ref based off the template type.

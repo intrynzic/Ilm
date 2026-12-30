@@ -136,10 +136,9 @@ namespace
         auto reinterpreted = ReinterpretRefCast<test::IntrusiveBase>(value);
         EXPECT_EQ(value.RefCount(), 2U);
 
-        // TODO(Adam): The const stuff must be fixed! This doesn't compile at the moment.
-        // intr::Ref<const test::IntrusiveDerived> constValue = value;
-        // auto mutableValue                                  = ConstRefCast<test::IntrusiveDerived>(constValue);
-        // EXPECT_EQ(mutableValue.Raw(), value.Raw());
+        intr::Ref<const test::IntrusiveDerived> constValue = value;
+        auto mutableValue                                  = ConstRefCast<test::IntrusiveDerived>(constValue);
+        EXPECT_EQ(mutableValue.Raw(), value.Raw());
     }
 
     TEST(IntrHandles, ComparisonsHashAndStream)

@@ -146,6 +146,7 @@ namespace
 
     // Concept checks
     static_assert(ilm::detail::IntrusivelyCountable<Counted>);
+    static_assert(ilm::detail::IntrusivelyCountable<const Counted>);
     static_assert(ilm::detail::IntrusivelyCountable<CountedDerived>);
     static_assert(!ilm::detail::IntrusivelyCountable<int>);
     static_assert(!ilm::detail::IntrusivelyCountable<Base>);

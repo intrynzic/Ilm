@@ -87,8 +87,8 @@ namespace ilm
         // T statically-inherits from ilm::intr::RefCounted.
         template <typename T>
         concept IntrusivelyCountable =
-            requires(T& ref) {
-                typename T::RefCountedType;
+            requires(std::remove_const_t<T>& ref) {
+                typename std::remove_const_t<T>::RefCountedType;
                 ref.AddRef();
                 ref.Release();
                 ref.RefCount();
@@ -869,9 +869,9 @@ namespace ilm
             using RefCountedType = Derived;
 
             // TODO(Adam): Rename to IncRef
-            void AddRef() noexcept { m_RefCount.fetch_add(1, std::memory_order_relaxed); }
+            void AddRef() const noexcept { m_RefCount.fetch_add(1, std::memory_order_relaxed); }
 
-            void Release() noexcept
+            void Release() const noexcept
             {
                 if (m_RefCount.fetch_sub(1, std::memory_order_acq_rel) == 1)
                 {
@@ -879,7 +879,7 @@ namespace ilm
                         std::is_final_v<RefCountedType> || std::has_virtual_destructor_v<RefCountedType>,
                         "The derived class must be marked `final` or implement a virtual destructor!"
                     );
-                    delete static_cast<RefCountedType*>(this);
+                    delete const_cast<RefCountedType*>(static_cast<const RefCountedType*>(this));
                 }
             }
 
@@ -890,7 +890,7 @@ namespace ilm
             ~RefCounted()          = default;
 
         private:
-            std::atomic<uint32_t> m_RefCount = 0;
+            mutable std::atomic<uint32_t> m_RefCount = 0;
         };
 
         ILM_EXPORT template <typename T>

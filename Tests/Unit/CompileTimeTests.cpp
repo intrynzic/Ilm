@@ -158,6 +158,8 @@ namespace
     static_assert(!std::is_constructible_v<intr::Ref<CountedDerived>, const intr::Ref<CountedBase>&>);
     static_assert(!std::is_constructible_v<Ref<Counted>, const intr::Ref<Counted>&>);
     static_assert(!std::is_constructible_v<intr::Ref<Counted>, const Ref<Counted>&>);
+    static_assert(!std::is_constructible_v<intr::Ref<Counted>, Counted*, const intr::Ref<Counted>&>);  // No aliasing!
+    static_assert(!std::is_constructible_v<intr::Ref<Counted>, Counted*, intr::Ref<Counted>&&>);
     static_assert(!std::is_copy_constructible_v<Counted>);
     static_assert(!std::is_copy_assignable_v<Counted>);
     static_assert(std::is_nothrow_copy_constructible_v<intr::Ref<Counted>>);

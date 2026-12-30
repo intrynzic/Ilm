@@ -80,6 +80,20 @@ namespace ilm
         class Ref;
     }  // namespace intr
 
+    // TODO(Adam): Move IntrusivelyCountable out of detail, make it public-facing,
+    // possibly rename it. Don't forget to export it.
+    namespace detail
+    {
+        // T statically-inherits from ilm::intr::RefCounted.
+        template <typename T>
+        concept IntrusivelyCountable = requires { typename T::RefCountedType; }
+                                       && std::derived_from<T, intr::RefCounted<typename T::RefCountedType>>;
+    }  // namespace detail
+
+    // Deduces ilm::Ref or ilm::intr::Ref based off the template type.
+    ILM_EXPORT template <typename T>
+    using AutoRef = std::conditional_t<detail::IntrusivelyCountable<T>, intr::Ref<T>, Ref<T>>;
+
     // Contains internal implementation details.
     namespace detail
     {
@@ -148,11 +162,6 @@ namespace ilm
         // T is wrapped into an instantiation of Ref, intr::Ref, WeakRef or UnsafeRef.
         template <typename T>
         concept RefLike = IsRefLike<T>;
-
-        // T statically-inherits from ilm::intr::RefCounted.
-        template <typename T>
-        concept IntrusivelyCountable = requires { typename T::RefCountedType; }
-                                       && std::derived_from<T, intr::RefCounted<typename T::RefCountedType>>;
 
         // Base class for the control block used by RefLike pointers.
         // Strong and weak reference counts are stored in a single atomic uint64 - 32 bits each for strong & weak refs.
@@ -480,6 +489,37 @@ namespace ilm
             friend class Ref<T>;
             friend class WeakRef<T>;
         };
+
+        // Build the result of a RefCast. ilm::Ref aliases the source's control block.
+        template <typename Wanted, typename T>
+        [[nodiscard]] AutoRef<Wanted> CastCopy(Wanted* ptr, const Ref<T>& ref) noexcept
+        {
+            return AutoRef<Wanted>(ptr, ref);
+        }
+
+        template <typename Wanted, typename T>
+        [[nodiscard]] AutoRef<Wanted> CastMove(Wanted* ptr, Ref<T>&& ref) noexcept
+        {
+            return AutoRef<Wanted>(ptr, std::move(ref));
+        }
+
+        // intr::Ref counts inside the object, so the result must point at that same object.
+        template <typename Wanted, typename T>
+        [[nodiscard]] AutoRef<Wanted> CastCopy(Wanted* ptr, const intr::Ref<T>&) noexcept
+        {
+            static_assert(IntrusivelyCountable<Wanted>, "intr::Ref can only be cast to an intrusively counted type!");
+            return AutoRef<Wanted>(ptr);
+        }
+
+        template <typename Wanted, typename T>
+        [[nodiscard]] AutoRef<Wanted> CastMove(Wanted* ptr, intr::Ref<T>&& ref) noexcept
+        {
+            static_assert(IntrusivelyCountable<Wanted>, "intr::Ref can only be cast to an intrusively counted type!");
+
+            AutoRef<Wanted> result(ptr);
+            ref.Reset();
+            return result;
+        }
     }  // namespace detail
 
     ILM_EXPORT template <typename T>
@@ -859,22 +899,6 @@ namespace ilm
                 this->ConstructFromRaw(ptr);
             }
 
-            template <detail::IntrusivelyCountable T2, detail::IntrusivelyCountable T3>
-            constexpr Ref(T2* newPtr, const Ref<T3>& owner) noexcept
-            {
-                m_Ptr = static_cast<T*>(newPtr);
-
-                if (owner.m_Ptr)
-                    owner.m_Ptr->AddRef();
-            }
-
-            template <detail::IntrusivelyCountable T2, detail::IntrusivelyCountable T3>
-            constexpr Ref(T2* newPtr, Ref<T3>&& owner) noexcept
-            {
-                m_Ptr       = static_cast<T*>(newPtr);
-                owner.m_Ptr = nullptr;
-            }
-
             template <detail::PtrConvertibleTo<T> T2>
             constexpr Ref(const Ref<T2>& ref) noexcept
             {
@@ -1014,10 +1038,6 @@ namespace ilm
         }
     }  // namespace intr
 
-    // Deduces ilm::Ref or ilm::intr::Ref based off the template type.
-    ILM_EXPORT template <typename T>
-    using AutoRef = std::conditional_t<detail::IntrusivelyCountable<T>, intr::Ref<T>, Ref<T>>;
-
     // A non-owning view that grants temporary direct access to reference count
     // manipulation for an existing Ref.
     //
@@ -1086,7 +1106,7 @@ namespace ilm
     [[nodiscard]] AutoRef<Wanted> StaticRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = static_cast<Wanted*>(ref.Raw());
-        return AutoRef<Wanted>(ptr, ref);
+        return detail::CastCopy<Wanted>(ptr, ref);
     }
 
     // Static cast and move
@@ -1094,7 +1114,7 @@ namespace ilm
     [[nodiscard]] AutoRef<Wanted> StaticRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = static_cast<Wanted*>(ref.Raw());
-        return AutoRef<Wanted>(ptr, std::move(ref));
+        return detail::CastMove<Wanted>(ptr, std::move(ref));
     }
 
     // Dynamic cast and copy
@@ -1105,7 +1125,7 @@ namespace ilm
         if (!ptr)
             return nullptr;  // Failed cast: ref keeps ownership.
 
-        return AutoRef<Wanted>(ptr, ref);
+        return detail::CastCopy<Wanted>(ptr, ref);
     }
 
     // Dynamic cast and move
@@ -1116,7 +1136,7 @@ namespace ilm
         if (!ptr)
             return nullptr;  // Failed cast: ref keeps ownership.
 
-        return AutoRef<Wanted>(ptr, std::move(ref));
+        return detail::CastMove<Wanted>(ptr, std::move(ref));
     }
 
     // Reinterpret cast and copy
@@ -1124,7 +1144,7 @@ namespace ilm
     [[nodiscard]] AutoRef<Wanted> ReinterpretRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = reinterpret_cast<Wanted*>(ref.Raw());
-        return AutoRef<Wanted>(ptr, ref);
+        return detail::CastCopy<Wanted>(ptr, ref);
     }
 
     // Reinterpret cast and move
@@ -1132,7 +1152,7 @@ namespace ilm
     [[nodiscard]] AutoRef<Wanted> ReinterpretRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = reinterpret_cast<Wanted*>(ref.Raw());
-        return AutoRef<Wanted>(ptr, std::move(ref));
+        return detail::CastMove<Wanted>(ptr, std::move(ref));
     }
 
     // Const cast and copy
@@ -1140,7 +1160,7 @@ namespace ilm
     [[nodiscard]] AutoRef<Wanted> ConstRefCast(const Ptr& ref) noexcept
     {
         const auto ptr = const_cast<Wanted*>(ref.Raw());
-        return AutoRef<Wanted>(ptr, ref);
+        return detail::CastCopy<Wanted>(ptr, ref);
     }
 
     // Const cast and move
@@ -1148,7 +1168,7 @@ namespace ilm
     [[nodiscard]] AutoRef<Wanted> ConstRefCast(Ptr&& ref) noexcept
     {
         const auto ptr = const_cast<Wanted*>(ref.Raw());
-        return AutoRef<Wanted>(ptr, std::move(ref));
+        return detail::CastMove<Wanted>(ptr, std::move(ref));
     }
 
     ILM_EXPORT template <typename T>

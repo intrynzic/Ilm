@@ -177,7 +177,7 @@ namespace ilm
         {
         private:
             static inline constexpr uint64_t STRONG_MASK = std::numeric_limits<uint32_t>::max();
-            static inline constexpr uint64_t WEAK_SHIFT  = 32;
+            static inline constexpr uint64_t WEAK_SHIFT  = 32ull;
             static inline constexpr uint64_t WEAK_MASK   = STRONG_MASK << WEAK_SHIFT;
 
         public:
@@ -191,10 +191,9 @@ namespace ilm
 
             uint32_t GetWeaks() const noexcept
             {
+                // Subtracts the single weak ref held by all the strong refs.
                 const uint64_t packed = m_PackedCounts.load(std::memory_order_acquire);
-                return static_cast<uint32_t>(
-                    ((packed & WEAK_MASK) >> WEAK_SHIFT) - (((packed & STRONG_MASK) != 0) ? 1 : 0)
-                );
+                return static_cast<uint32_t>((packed >> WEAK_SHIFT) - (((packed & STRONG_MASK) != 0) ? 1 : 0));
             }
 
             void IncRef() noexcept
@@ -226,11 +225,17 @@ namespace ilm
 
             void DecRef() noexcept
             {
-                if ((m_PackedCounts.fetch_sub(1ull, std::memory_order_acq_rel) & STRONG_MASK) == 1)
-                {
-                    DestroyObject();
+                const uint64_t prev = m_PackedCounts.fetch_sub(1ull, std::memory_order_acq_rel);
+                if ((prev & STRONG_MASK) != 1)
+                    return;
+
+                DestroyObject();
+
+                // No weak refs existed when the last strong ref was decremented, so we can skip the second RMW.
+                if ((prev >> WEAK_SHIFT) == 1)
+                    delete this;
+                else
                     DecWeakRef();
-                }
             }
 
             void IncWeakRef() noexcept
@@ -244,11 +249,12 @@ namespace ilm
 
             void DecWeakRef() noexcept
             {
-                constexpr uint64_t WEAK_ONE = 1ull << WEAK_SHIFT;
-                const uint64_t prev         = m_PackedCounts.fetch_sub(WEAK_ONE, std::memory_order_acq_rel);
+                const uint64_t packed  = m_PackedCounts.fetch_sub(1ull << WEAK_SHIFT, std::memory_order_acq_rel);
+                const uint64_t strongs = packed & STRONG_MASK;
+                const uint64_t weaks   = packed >> WEAK_SHIFT;
 
                 // Only delete if this was the last weak ref AND no strong refs remain.
-                if (((prev & WEAK_MASK) == WEAK_ONE) && ((prev & STRONG_MASK) == 0))
+                if ((weaks == 1) && (strongs == 0))
                     delete this;
             }
 
@@ -261,7 +267,8 @@ namespace ilm
             // access both counts in a single atomic op - rather than two separate ops.
             //
             // The current implementation requires the strong & weak counts to be default-initialized to 1.
-            std::atomic<uint64_t> m_PackedCounts = 1ull | (1ull << WEAK_SHIFT);
+            // Strong owners collectively hold one weak ref - which we don't expose externally.
+            std::atomic<uint64_t> m_PackedCounts = (1ull << WEAK_SHIFT) | 1ull;
         };
 
         // This control block manages a separately allocated object and its deleter.

@@ -262,7 +262,6 @@ namespace
         ilm::intr::Ref<Node> null = nullptr;
         Check(!empty && !null.Valid() && empty.RefCount() == 0);
 
-        ilm::intr::Ref<Node> raw(new Node);
         auto a = ilm::intr::CreateRef<Node>();
         Check(a.Unique() && a->value == 1 && (*a).value == 1);
 
@@ -271,17 +270,14 @@ namespace
         Check(!copy && a.RefCount() == 2);
         copy  = moved;
         moved = std::move(copy);
-        a.Swap(raw);
-        a.Swap(raw);
-        moved.Reset(new Node);
         moved.Reset();
         moved = a;
         moved = nullptr;
         Check(a.Unique());
 
-        // The count lives in the object, so re-wrapping a raw pointer is safe
+        // The count lives in the object.
         {
-            ilm::intr::Ref<Node> second(a.Raw());
+            ilm::intr::Ref<Node> second(a);
             Check(a.RefCount() == 2);
         }
         a->AddRef();
@@ -289,16 +285,13 @@ namespace
         a->Release();
         Check(a.Unique());
 
-        // Derived -> Base conversions
+        // Derived -> Base conversions.
         auto child                     = ilm::intr::CreateRef<NodeChild>();
         ilm::intr::Ref<Node> base      = child;
         base                           = child;
         ilm::intr::Ref<Node> movedBase = ilm::intr::Ref<NodeChild>(child);
         movedBase                      = ilm::intr::Ref<NodeChild>(child);
         Check(child.RefCount() == 3 && base == child && movedBase == child);
-
-        ilm::intr::Ref<Node> fromRaw(new NodeChild);
-        fromRaw.Reset(new NodeChild);
 
         auto leaf = ilm::intr::CreateRef<Leaf>();
         Check(leaf.Unique());

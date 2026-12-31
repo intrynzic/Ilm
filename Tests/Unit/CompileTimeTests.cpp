@@ -176,7 +176,6 @@ namespace
     });
     static_assert(std::same_as<decltype(std::declval<intr::Ref<Counted>&>().Raw()), Counted*>);
     static_assert(std::same_as<decltype(*std::declval<intr::Ref<Counted>&>()), Counted&>);
-    static_assert(noexcept(std::declval<intr::Ref<Counted>&>().Reset(std::declval<Counted*>())));
     static_assert(noexcept(std::declval<intr::Ref<Counted>&>().Reset()));
     static_assert( // intr::Ref null state
         []() consteval -> bool

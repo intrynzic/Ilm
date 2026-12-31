@@ -77,7 +77,7 @@ namespace
     {
         intr::Ref<Counted> a;
         intr::Ref<Counted> b(nullptr);
-        intr::Ref<Counted> c(static_cast<Counted*>(nullptr));
+        intr::Ref<Counted> c(nullptr);
         intr::Ref<Counted> copy  = a;
         intr::Ref<Counted> moved = std::move(b);
         a.Reset();
@@ -98,17 +98,6 @@ namespace
             EXPECT_EQ((*a).Value, 21);
             EXPECT_EQ(a.RefCount(), 1U);
             EXPECT_TRUE(a.Unique());
-        }
-        EXPECT_EQ(test::Lifetime::destructions, 1);
-    }
-
-    TEST_F(IntrRef, RawPointerSharesTheExistingCount)
-    {
-        {
-            auto a = intr::CreateRef<Counted>();
-            intr::Ref<Counted> b(a.Raw());
-            EXPECT_EQ(a.RefCount(), 2U);
-            EXPECT_EQ(a.Raw(), b.Raw());
         }
         EXPECT_EQ(test::Lifetime::destructions, 1);
     }
@@ -174,10 +163,8 @@ namespace
         a.Swap(a);
         EXPECT_TRUE(a.Unique());
 
-        a.Reset(b.Raw());
+        a = b;
         EXPECT_EQ(test::Lifetime::destructions, 1);
-        EXPECT_EQ(b.RefCount(), 2U);
-        a.Reset(a.Raw());
         EXPECT_EQ(b.RefCount(), 2U);
     }
 

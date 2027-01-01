@@ -179,6 +179,7 @@ namespace ilm
             static inline constexpr uint64_t STRONG_MASK = std::numeric_limits<uint32_t>::max();
             static inline constexpr uint64_t WEAK_SHIFT  = 32ull;
             static inline constexpr uint64_t WEAK_MASK   = STRONG_MASK << WEAK_SHIFT;
+            static inline constexpr uint64_t MAX_REFS    = std::numeric_limits<int32_t>::max();
 
         public:
             virtual constexpr ~ControlBlockBase()           = default;
@@ -198,8 +199,15 @@ namespace ilm
 
             void IncRef() noexcept
             {
-                // Naturally adds to the lower-32 bits.
-                (void)m_PackedCounts.fetch_add(1ull, std::memory_order_relaxed);
+                const uint64_t prev = m_PackedCounts.fetch_add(1ull, std::memory_order_relaxed);
+
+                // This path should never execute unless there's a bug in the client program
+                // Ideally you would never surpass 2.1 billion references.
+                //
+                // We implement the overfow safety this way instead of using a CAS loop to
+                // avoid the retry-cost.
+                if ((prev & STRONG_MASK) >= MAX_REFS) [[unlikely]]
+                    std::abort();
             }
 
             // Takes a strong reference only if the object is still alive.
@@ -209,6 +217,9 @@ namespace ilm
                 // TODO(Adam): Investigate replacing this CAS loop with sticky fetch_or
 
                 uint64_t packed = m_PackedCounts.load(std::memory_order_relaxed);
+                if ((packed & STRONG_MASK) >= MAX_REFS) [[unlikely]]
+                    std::abort();
+
                 while ((packed & STRONG_MASK) != 0)
                 {
                     if (m_PackedCounts.compare_exchange_weak(
@@ -240,11 +251,15 @@ namespace ilm
 
             void IncWeakRef() noexcept
             {
-                // TODO(Adam): This approach works for every normal value of the weak-refcount
-                // except when it equals UINT32_MAX - in this case, the weak-refcount will wrap
-                // back to 0 and carries +1 into the strong-refcount, erroneously incrementing it!
-                // A possible way to prevent this carry would be to use a CAS loop & TryIncrWeakRef.
-                (void)m_PackedCounts.fetch_add(1ull << WEAK_SHIFT, std::memory_order_relaxed);
+                const uint64_t prev = m_PackedCounts.fetch_add(1ull << WEAK_SHIFT, std::memory_order_relaxed);
+
+                // This path should never execute unless there's a bug in the client program
+                // Ideally you would never surpass 2.1 billion references.
+                //
+                // We implement the overfow safety this way instead of using a CAS loop to
+                // avoid the retry-cost.
+                if ((prev >> WEAK_SHIFT) >= MAX_REFS) [[unlikely]]
+                    std::abort();
             }
 
             void DecWeakRef() noexcept
